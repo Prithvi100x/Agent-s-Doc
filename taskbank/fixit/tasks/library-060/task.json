@@ -1,0 +1,31 @@
+{
+  "id": "fixit/library-060",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`Library.checkout()` in src/library.py is broken. The test `tests/test_library.py::test_checkout_due_date` fails. One of the inputs looks ignored, as if another value is used in its place.",
+  "allowed_files": [
+    "src/fines.py",
+    "src/library.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "library",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/library.py",
+    "line": 14,
+    "function": "checkout"
+  },
+  "failing_tests": [
+    "tests/test_library.py::test_checkout_due_date",
+    "tests/test_library.py::test_double_checkout",
+    "tests/test_library.py::test_fine_cap",
+    "tests/test_library.py::test_on_loan_to",
+    "tests/test_library.py::test_return_late_fine",
+    "tests/test_library.py::test_return_on_time_is_free",
+    "tests/test_library.py::test_return_within_grace"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "fixit/wordfreq-143",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Bug: `share()` in src/wordfreq.py misbehaves. The test `tests/test_wordfreq.py::test_share` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/tokenizer.py",
+    "src/wordfreq.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "wordfreq"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/tokenizer.py",
+    "line": 6,
+    "function": "tokens"
+  },
+  "failing_tests": [
+    "tests/test_wordfreq.py::test_frequencies_skip_stopwords_and_short_words",
+    "tests/test_wordfreq.py::test_share"
+  ]
+}

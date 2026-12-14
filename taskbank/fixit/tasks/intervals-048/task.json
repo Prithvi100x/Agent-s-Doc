@@ -1,0 +1,24 @@
+{
+  "id": "fixit/intervals-048",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`total_covered()` in src/intervals.py gives the wrong result. The test `tests/test_intervals.py::test_total_covered` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/intervals.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "hard",
+    "intervals"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/intervals.py",
+    "line": 13,
+    "function": "length"
+  },
+  "failing_tests": [
+    "tests/test_intervals.py::test_total_covered"
+  ]
+}

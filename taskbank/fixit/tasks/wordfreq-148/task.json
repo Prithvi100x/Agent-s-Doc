@@ -1,0 +1,25 @@
+{
+  "id": "fixit/wordfreq-148",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`top_n()` in src/wordfreq.py gives the wrong result. The test `tests/test_wordfreq.py::test_top_n_default` fails. It only breaks when I rely on the default arguments.",
+  "allowed_files": [
+    "src/tokenizer.py",
+    "src/wordfreq.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "wordfreq"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/wordfreq.py",
+    "line": 12,
+    "function": "top_n"
+  },
+  "failing_tests": [
+    "tests/test_wordfreq.py::test_top_n_default"
+  ]
+}

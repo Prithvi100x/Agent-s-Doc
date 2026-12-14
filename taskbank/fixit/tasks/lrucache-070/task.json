@@ -1,0 +1,24 @@
+{
+  "id": "fixit/lrucache-070",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`LRUCache.hit_rate()` in src/lru.py is broken. The test `tests/test_lru.py::test_hit_rate` fails. This used to work.",
+  "allowed_files": [
+    "src/lru.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "lrucache",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/lru.py",
+    "line": 29,
+    "function": "hit_rate"
+  },
+  "failing_tests": [
+    "tests/test_lru.py::test_hit_rate"
+  ]
+}

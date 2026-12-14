@@ -1,0 +1,27 @@
+{
+  "id": "fixit/wordfreq-147",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`frequencies()` in src/wordfreq.py is broken. The test `tests/test_wordfreq.py::test_frequencies_skip_stopwords_and_short_words` fails. The logic seems to combine things the wrong way.",
+  "allowed_files": [
+    "src/tokenizer.py",
+    "src/wordfreq.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "wordfreq"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/wordfreq.py",
+    "line": 8,
+    "function": "frequencies"
+  },
+  "failing_tests": [
+    "tests/test_wordfreq.py::test_frequencies_skip_stopwords_and_short_words",
+    "tests/test_wordfreq.py::test_top_n_default",
+    "tests/test_wordfreq.py::test_top_n_one"
+  ]
+}

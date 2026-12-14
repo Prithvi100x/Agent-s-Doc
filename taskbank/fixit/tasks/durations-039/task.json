@@ -1,0 +1,24 @@
+{
+  "id": "fixit/durations-039",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `format_minutes()` in src/durations.py. The test `tests/test_durations.py::test_format` fails. Edge cases near the cutoff behave incorrectly.",
+  "allowed_files": [
+    "src/durations.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "durations",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/durations.py",
+    "line": 30,
+    "function": "format_minutes"
+  },
+  "failing_tests": [
+    "tests/test_durations.py::test_format"
+  ]
+}

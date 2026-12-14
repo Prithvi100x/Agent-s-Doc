@@ -1,0 +1,27 @@
+{
+  "id": "fixit/bank-003",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`Account.withdraw()` in src/bank.py gives the wrong result. The test `tests/test_bank.py::test_default_has_no_overdraft` fails. Not sure where the problem is.",
+  "allowed_files": [
+    "src/bank.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "bank",
+    "hard"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/bank.py",
+    "line": 12,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_bank.py::test_default_has_no_overdraft",
+    "tests/test_bank.py::test_transfer",
+    "tests/test_bank.py::test_withdraw_too_much",
+    "tests/test_bank.py::test_withdraw_within_overdraft"
+  ]
+}

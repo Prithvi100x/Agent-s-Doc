@@ -1,0 +1,26 @@
+{
+  "id": "fixit/intervals-050",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `merge()` in src/intervals.py. The test `tests/test_intervals.py::test_merge_touching_and_overlapping` fails. Not sure where the problem is.",
+  "allowed_files": [
+    "src/intervals.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "intervals",
+    "medium",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/intervals.py",
+    "line": 20,
+    "function": "merge"
+  },
+  "failing_tests": [
+    "tests/test_intervals.py::test_merge_touching_and_overlapping",
+    "tests/test_intervals.py::test_total_covered"
+  ]
+}

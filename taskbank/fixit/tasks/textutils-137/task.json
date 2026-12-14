@@ -1,0 +1,25 @@
+{
+  "id": "fixit/textutils-137",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `truncate()` in src/textutils.py. The test `tests/test_textutils.py::test_truncate_long_text` fails. It seems to be using the wrong variable somewhere.",
+  "allowed_files": [
+    "src/textutils.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "medium",
+    "textutils"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/textutils.py",
+    "line": 19,
+    "function": "truncate"
+  },
+  "failing_tests": [
+    "tests/test_textutils.py::test_truncate_long_text",
+    "tests/test_textutils.py::test_truncate_tiny_limit"
+  ]
+}

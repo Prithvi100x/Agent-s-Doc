@@ -1,0 +1,26 @@
+{
+  "id": "fixit/roman-103",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `to_roman()` in src/roman.py. The test `tests/test_roman.py::test_to_roman` fails. It does the opposite of what the condition should do.",
+  "allowed_files": [
+    "src/roman.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "roman"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/roman.py",
+    "line": 9,
+    "function": "to_roman"
+  },
+  "failing_tests": [
+    "tests/test_roman.py::test_is_valid",
+    "tests/test_roman.py::test_to_roman",
+    "tests/test_roman.py::test_to_roman_range"
+  ]
+}

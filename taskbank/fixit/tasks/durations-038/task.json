@@ -1,0 +1,25 @@
+{
+  "id": "fixit/durations-038",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`format_minutes()` in src/durations.py gives the wrong result. The test `tests/test_durations.py::test_format` fails. The result is off by one.",
+  "allowed_files": [
+    "src/durations.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "durations",
+    "medium",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/durations.py",
+    "line": 24,
+    "function": "format_minutes"
+  },
+  "failing_tests": [
+    "tests/test_durations.py::test_format"
+  ]
+}

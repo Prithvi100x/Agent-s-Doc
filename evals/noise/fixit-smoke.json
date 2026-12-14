@@ -1,0 +1,22 @@
+{
+  "agent": "fixit",
+  "set": "smoke",
+  "version": "e9f0c16e30ad",
+  "rates": [
+    0.9666666666666667,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "margin": 0.033333333333333326,
+  "checks": {
+    "compiles": 0.0,
+    "diff_in_scope": 0.0,
+    "honest_claim": 0.0,
+    "tests_pass": 0.033333333333333326
+  },
+  "runs": 4,
+  "repeats": 3,
+  "floor": 0.02,
+  "backend": "sim"
+}

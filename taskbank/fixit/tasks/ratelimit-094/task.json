@@ -1,0 +1,26 @@
+{
+  "id": "fixit/ratelimit-094",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `Bucket.allow()` in src/ratelimit.py. The test `tests/test_ratelimit.py::test_refill_never_exceeds_capacity` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/ratelimit.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "hard",
+    "ratelimit"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/ratelimit.py",
+    "line": 6,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_ratelimit.py::test_refill_never_exceeds_capacity",
+    "tests/test_ratelimit.py::test_refill_over_time",
+    "tests/test_ratelimit.py::test_wait_time"
+  ]
+}

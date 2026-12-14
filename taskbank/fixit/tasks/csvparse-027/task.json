@@ -1,0 +1,29 @@
+{
+  "id": "fixit/csvparse-027",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`parse_line()` in src/csvlite.py is broken. The test `tests/test_csvlite.py::test_parse_line_custom_sep` fails. Values exactly at the limit are handled the wrong way.",
+  "allowed_files": [
+    "src/csvlite.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "csvparse",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/csvlite.py",
+    "line": 7,
+    "function": "parse_line"
+  },
+  "failing_tests": [
+    "tests/test_csvlite.py::test_column",
+    "tests/test_csvlite.py::test_parse_line_custom_sep",
+    "tests/test_csvlite.py::test_parse_line_quoted_separator",
+    "tests/test_csvlite.py::test_parse_line_simple",
+    "tests/test_csvlite.py::test_parse_skips_blank_lines",
+    "tests/test_csvlite.py::test_to_dicts"
+  ]
+}

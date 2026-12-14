@@ -1,0 +1,28 @@
+{
+  "id": "fixit/shipping-124",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`quote()` in src/shipping.py gives the wrong result. The test `tests/test_shipping.py::test_free_shipping_threshold` fails. It seems to go wrong right at the boundary value.",
+  "allowed_files": [
+    "src/shipping.py",
+    "src/zones.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "shipping"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/zones.py",
+    "line": 8,
+    "function": "zone_for"
+  },
+  "failing_tests": [
+    "tests/test_shipping.py::test_free_shipping_threshold",
+    "tests/test_shipping.py::test_quote_zone_one",
+    "tests/test_shipping.py::test_quote_zone_three",
+    "tests/test_shipping.py::test_quote_zone_two_heavy"
+  ]
+}

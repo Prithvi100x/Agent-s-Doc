@@ -1,0 +1,26 @@
+{
+  "id": "fixit/shipping-121",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`quote()` in src/shipping.py gives the wrong result. The test `tests/test_shipping.py::test_quote_zone_two_heavy` fails. The logic seems to combine things the wrong way.",
+  "allowed_files": [
+    "src/shipping.py",
+    "src/zones.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "shipping",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/shipping.py",
+    "line": 18,
+    "function": "quote"
+  },
+  "failing_tests": [
+    "tests/test_shipping.py::test_quote_zone_two_heavy"
+  ]
+}

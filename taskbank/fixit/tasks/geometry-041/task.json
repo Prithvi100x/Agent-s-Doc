@@ -1,0 +1,24 @@
+{
+  "id": "fixit/geometry-041",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`centroid()` in src/geometry.py gives the wrong result. The test `tests/test_geometry.py::test_centroid` fails. One of the inputs looks ignored, as if another value is used in its place.",
+  "allowed_files": [
+    "src/geometry.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "geometry",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/geometry.py",
+    "line": 28,
+    "function": "centroid"
+  },
+  "failing_tests": [
+    "tests/test_geometry.py::test_centroid"
+  ]
+}

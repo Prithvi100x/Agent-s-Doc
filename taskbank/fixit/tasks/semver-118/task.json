@@ -1,0 +1,24 @@
+{
+  "id": "fixit/semver-118",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `bump()` in src/semver.py. The test `tests/test_semver.py::test_bump` fails. Feels like an off-by-one error somewhere.",
+  "allowed_files": [
+    "src/semver.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "medium",
+    "semver"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/semver.py",
+    "line": 26,
+    "function": "bump"
+  },
+  "failing_tests": [
+    "tests/test_semver.py::test_bump"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "fixit/shipping-123",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `cheapest()` in src/shipping.py. The test `tests/test_shipping.py::test_cheapest` fails. This used to work.",
+  "allowed_files": [
+    "src/shipping.py",
+    "src/zones.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "shipping"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/zones.py",
+    "line": 7,
+    "function": "zone_for"
+  },
+  "failing_tests": [
+    "tests/test_shipping.py::test_cheapest",
+    "tests/test_shipping.py::test_free_shipping_threshold",
+    "tests/test_shipping.py::test_quote_zone_one",
+    "tests/test_shipping.py::test_quote_zone_three",
+    "tests/test_shipping.py::test_quote_zone_two_heavy"
+  ]
+}

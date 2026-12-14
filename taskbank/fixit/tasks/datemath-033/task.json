@@ -1,0 +1,25 @@
+{
+  "id": "fixit/datemath-033",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `weekday_name()` in src/datemath.py misbehaves. The test `tests/test_datemath.py::test_weekday_name` fails. It only breaks when I rely on the default arguments.",
+  "allowed_files": [
+    "src/datemath.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "datemath",
+    "medium",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/datemath.py",
+    "line": 32,
+    "function": "weekday_name"
+  },
+  "failing_tests": [
+    "tests/test_datemath.py::test_weekday_name"
+  ]
+}

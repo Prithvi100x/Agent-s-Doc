@@ -1,0 +1,24 @@
+{
+  "id": "fixit/datemath-034",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `add_days()` in src/datemath.py. The test `tests/test_datemath.py::test_add_days_rollover` fails. It seems to go wrong right at the boundary value.",
+  "allowed_files": [
+    "src/datemath.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "datemath",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/datemath.py",
+    "line": 41,
+    "function": "add_days"
+  },
+  "failing_tests": [
+    "tests/test_datemath.py::test_add_days_rollover"
+  ]
+}

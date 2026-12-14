@@ -1,0 +1,27 @@
+{
+  "id": "fixit/lrucache-068",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `LRUCache.put()` in src/lru.py. The test `tests/test_lru.py::test_evicts_least_recent` fails. Not sure where the problem is.",
+  "allowed_files": [
+    "src/lru.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "lrucache",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/lru.py",
+    "line": 23,
+    "function": "put"
+  },
+  "failing_tests": [
+    "tests/test_lru.py::test_evicts_least_recent",
+    "tests/test_lru.py::test_get_put",
+    "tests/test_lru.py::test_hit_rate",
+    "tests/test_lru.py::test_update_moves_to_end"
+  ]
+}

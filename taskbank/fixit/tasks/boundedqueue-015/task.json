@@ -1,0 +1,24 @@
+{
+  "id": "fixit/boundedqueue-015",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Bug: `RingQueue` in src/bqueue.py misbehaves. The test `tests/test_bqueue.py::test_default_capacity` fails. Calling it without the optional argument gives the wrong answer.",
+  "allowed_files": [
+    "src/bqueue.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "boundedqueue",
+    "hard"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/bqueue.py",
+    "line": 13,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_bqueue.py::test_default_capacity"
+  ]
+}

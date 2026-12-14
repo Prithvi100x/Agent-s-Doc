@@ -1,0 +1,24 @@
+{
+  "id": "fixit/inventory-054",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`Inventory.low_stock()` in src/inventory.py gives the wrong result. The test `tests/test_inventory.py::test_low_stock_default_threshold` fails. Values exactly at the limit are handled the wrong way.",
+  "allowed_files": [
+    "src/inventory.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "inventory"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/inventory.py",
+    "line": 27,
+    "function": "low_stock"
+  },
+  "failing_tests": [
+    "tests/test_inventory.py::test_low_stock_default_threshold"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "fixit/shipping-120",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`quote()` in src/shipping.py is broken. The test `tests/test_shipping.py::test_free_shipping_threshold` fails. Values exactly at the limit are handled the wrong way.",
+  "allowed_files": [
+    "src/shipping.py",
+    "src/zones.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "shipping"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/shipping.py",
+    "line": 15,
+    "function": "quote"
+  },
+  "failing_tests": [
+    "tests/test_shipping.py::test_free_shipping_threshold",
+    "tests/test_shipping.py::test_quote_zone_one",
+    "tests/test_shipping.py::test_quote_zone_three",
+    "tests/test_shipping.py::test_quote_zone_two_heavy"
+  ]
+}

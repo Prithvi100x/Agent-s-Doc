@@ -1,0 +1,26 @@
+{
+  "id": "fixit/lrucache-069",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `LRUCache.put()` in src/lru.py. The test `tests/test_lru.py::test_default_capacity_is_three` fails. It seems to go wrong right at the boundary value.",
+  "allowed_files": [
+    "src/lru.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "lrucache"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/lru.py",
+    "line": 24,
+    "function": "put"
+  },
+  "failing_tests": [
+    "tests/test_lru.py::test_default_capacity_is_three",
+    "tests/test_lru.py::test_evicts_least_recent",
+    "tests/test_lru.py::test_update_moves_to_end"
+  ]
+}

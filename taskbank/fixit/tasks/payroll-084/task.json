@@ -1,0 +1,26 @@
+{
+  "id": "fixit/payroll-084",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `withholding()` in src/payroll.py. The test `tests/test_payroll.py::test_withholding_brackets` fails. Some values look swapped.",
+  "allowed_files": [
+    "src/overtime.py",
+    "src/payroll.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "payroll"
+  ],
+  "mutation": {
+    "operator": "swapped_args",
+    "file": "src/payroll.py",
+    "line": 16,
+    "function": "withholding"
+  },
+  "failing_tests": [
+    "tests/test_payroll.py::test_net_pay",
+    "tests/test_payroll.py::test_withholding_brackets"
+  ]
+}

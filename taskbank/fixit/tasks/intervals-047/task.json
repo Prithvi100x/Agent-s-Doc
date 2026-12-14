@@ -1,0 +1,24 @@
+{
+  "id": "fixit/intervals-047",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`contains()` in src/intervals.py is broken. The test `tests/test_intervals.py::test_contains_is_inclusive` fails. It seems to go wrong right at the boundary value.",
+  "allowed_files": [
+    "src/intervals.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "intervals"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/intervals.py",
+    "line": 9,
+    "function": "contains"
+  },
+  "failing_tests": [
+    "tests/test_intervals.py::test_contains_is_inclusive"
+  ]
+}

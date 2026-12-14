@@ -1,0 +1,93 @@
+# Eval gate: make this job a required check on main, so a quality drop blocks the merge.
+#
+# What it does on every pull request:
+#   1. unit tests;
+#   2. takes config/ from the base branch and config/ from the PR, registers each as a config
+#      version, runs the Fixit CI smoke set (3 repeats per case, same seeds for both, so the
+#      comparison is paired) and fails if the PR's pass rate, or the pass rate of any single
+#      program check (tests_pass, honest_claim, ...), drops by more than the noise margin.
+#      The margin comes from evals/noise/fixit-smoke.json (made with `mend eval-noise --out`),
+#      read from the BASE branch so a PR cannot widen its own margin; never below 2 pp.
+#      The comparison and the failing cases are written to the job summary.
+#
+# Why the "sim" model: GitHub-hosted runners have no GPU, so a local model would be far too
+# slow, and free API tiers have small daily caps that a CI job would burn through. The sim
+# model is a deterministic test double (mend/llm/sim.py) that reacts to prompt and config
+# changes the way the demo scenarios need, so a bad prompt or routing change still shows up.
+# Results here are labelled "sim". The full suite with real models runs on the Mac overnight:
+#   mend eval --agent fixit --set golden --repeats 3
+#
+# Code changes are covered by the unit tests; the eval gate compares the PR's config
+# (prompts, routing rules, guardrails) against the base branch's config, using the PR's code.
+name: eval-gate
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: eval-gate-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MEND_BACKEND: sim
+      MEND_GATEWAY_URL: embedded
+      MEND_TRACING: "0"
+      MEND_SIM_DELAY: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Base branch config
+        id: base
+        run: |
+          BASE_REF="${{ github.base_ref || 'main' }}"
+          mkdir -p "$RUNNER_TEMP/base"
+          if git fetch --no-tags --depth=1 origin "$BASE_REF" \
+             && git archive "origin/$BASE_REF" config | tar -x -C "$RUNNER_TEMP/base"; then
+            echo "dir=$RUNNER_TEMP/base/config" >> "$GITHUB_OUTPUT"
+            # Noise margins come from the base branch, never from the PR under test.
+            if git archive "origin/$BASE_REF" evals/noise/fixit-smoke.json | tar -x -C "$RUNNER_TEMP/base" 2>/dev/null; then
+              echo "noise=$RUNNER_TEMP/base/evals/noise/fixit-smoke.json" >> "$GITHUB_OUTPUT"
+            else
+              echo "noise=" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "No config/ on $BASE_REF; the gate will report the PR's numbers without a comparison."
+            echo "dir=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Eval gate (Fixit smoke set, sim model)
+        env:
+          MEND_DB_URL: sqlite:///${{ runner.temp }}/mend-eval.db
+        run: |
+          ARGS="--agent fixit --set smoke --config-dir config --repeats 3 --concurrency 4 \
+                --json eval-gate.json --markdown $GITHUB_STEP_SUMMARY"
+          if [ -n "${{ steps.base.outputs.dir }}" ]; then
+            ARGS="$ARGS --compare-config-dir ${{ steps.base.outputs.dir }} --fail-on-regression"
+          fi
+          if [ -n "${{ steps.base.outputs.noise }}" ]; then
+            ARGS="$ARGS --noise-file ${{ steps.base.outputs.noise }}"
+          fi
+          mend eval $ARGS
+
+      - name: Upload eval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-gate
+          path: eval-gate.json
+          if-no-files-found: ignore

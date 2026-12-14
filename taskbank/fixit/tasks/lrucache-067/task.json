@@ -1,0 +1,28 @@
+{
+  "id": "fixit/lrucache-067",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`LRUCache.put()` in src/lru.py gives the wrong result. The test `tests/test_lru.py::test_default_capacity_is_three` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/lru.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "lrucache"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/lru.py",
+    "line": 21,
+    "function": "put"
+  },
+  "failing_tests": [
+    "tests/test_lru.py::test_default_capacity_is_three",
+    "tests/test_lru.py::test_evicts_least_recent",
+    "tests/test_lru.py::test_get_put",
+    "tests/test_lru.py::test_hit_rate",
+    "tests/test_lru.py::test_update_moves_to_end"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "fixit/wordfreq-150",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `share()` in src/wordfreq.py. The test `tests/test_wordfreq.py::test_share` fails. I think some arguments get passed in the wrong order.",
+  "allowed_files": [
+    "src/tokenizer.py",
+    "src/wordfreq.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "wordfreq"
+  ],
+  "mutation": {
+    "operator": "swapped_args",
+    "file": "src/wordfreq.py",
+    "line": 23,
+    "function": "share"
+  },
+  "failing_tests": [
+    "tests/test_wordfreq.py::test_share"
+  ]
+}

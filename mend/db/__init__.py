@@ -1,6 +1,7 @@
 """Database access: one shared SQLAlchemy engine."""
 from __future__ import annotations
 
+import threading
 import uuid
 from datetime import datetime, timezone
 
@@ -13,6 +14,7 @@ from mend.db.schema import metadata  # noqa: F401
 
 _engine: Engine | None = None
 _engine_url: str | None = None
+_lock = threading.Lock()
 
 
 def now() -> datetime:
@@ -26,6 +28,14 @@ def new_id() -> str:
 def engine() -> Engine:
     global _engine, _engine_url
     url = settings().db_url
+    if _engine is not None and _engine_url == url:
+        return _engine
+    with _lock:
+        return _make_engine(url)
+
+
+def _make_engine(url: str) -> Engine:
+    global _engine, _engine_url
     if _engine is None or _engine_url != url:
         kwargs = {"future": True, "pool_pre_ping": True}
         if url.startswith("sqlite"):
@@ -48,7 +58,17 @@ def init_db(eng: Engine | None = None) -> None:
     if eng.url.drivername.startswith("sqlite") and eng.url.database:
         from pathlib import Path
         Path(eng.url.database).parent.mkdir(parents=True, exist_ok=True)
-    schema.metadata.create_all(eng)
+    import time
+    from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
+    for attempt in range(5):
+        try:
+            schema.metadata.create_all(eng)
+            return
+        except (IntegrityError, OperationalError, ProgrammingError):
+            # Another process created the tables at the same moment; try again.
+            if attempt == 4:
+                raise
+            time.sleep(0.2 * (attempt + 1))
 
 
 def reset_engine() -> None:

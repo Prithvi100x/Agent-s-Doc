@@ -1,0 +1,27 @@
+{
+  "id": "fixit/shipping-126",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `quote()` in src/shipping.py. The test `tests/test_shipping.py::test_free_shipping_threshold` fails. This used to work.",
+  "allowed_files": [
+    "src/shipping.py",
+    "src/zones.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "hard",
+    "shipping"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/zones.py",
+    "line": 12,
+    "function": "zone_for"
+  },
+  "failing_tests": [
+    "tests/test_shipping.py::test_cheapest",
+    "tests/test_shipping.py::test_free_shipping_threshold",
+    "tests/test_shipping.py::test_quote_zone_three"
+  ]
+}

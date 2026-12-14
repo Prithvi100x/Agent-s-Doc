@@ -1,0 +1,24 @@
+{
+  "id": "fixit/binning-014",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `histogram()` in src/histo.py misbehaves. The test `tests/test_histo.py::test_histogram_default_bins` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/histo.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "binning",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/histo.py",
+    "line": 16,
+    "function": "histogram"
+  },
+  "failing_tests": [
+    "tests/test_histo.py::test_histogram_default_bins"
+  ]
+}

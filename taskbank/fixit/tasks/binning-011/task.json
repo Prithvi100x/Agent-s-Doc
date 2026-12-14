@@ -1,0 +1,25 @@
+{
+  "id": "fixit/binning-011",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Bug: `histogram()` in src/histo.py misbehaves. The test `tests/test_histo.py::test_histogram_default_bins` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/histo.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "binning",
+    "hard",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/histo.py",
+    "line": 8,
+    "function": "bin_index"
+  },
+  "failing_tests": [
+    "tests/test_histo.py::test_histogram_default_bins"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "fixit/boundedqueue-016",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`RingQueue.peek()` in src/bqueue.py is broken. The test `tests/test_bqueue.py::test_empty` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/bqueue.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "boundedqueue",
+    "hard"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/bqueue.py",
+    "line": 15,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_bqueue.py::test_default_capacity",
+    "tests/test_bqueue.py::test_empty",
+    "tests/test_bqueue.py::test_fifo_order",
+    "tests/test_bqueue.py::test_full",
+    "tests/test_bqueue.py::test_wraparound"
+  ]
+}

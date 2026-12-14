@@ -1,0 +1,24 @@
+{
+  "id": "fixit/geometry-042",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `bounding_box()` in src/geometry.py. The test `tests/test_geometry.py::test_bounding_box` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/geometry.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "geometry"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/geometry.py",
+    "line": 34,
+    "function": "bounding_box"
+  },
+  "failing_tests": [
+    "tests/test_geometry.py::test_bounding_box"
+  ]
+}

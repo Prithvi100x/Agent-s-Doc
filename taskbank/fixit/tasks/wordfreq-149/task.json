@@ -1,0 +1,25 @@
+{
+  "id": "fixit/wordfreq-149",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `share()` in src/wordfreq.py misbehaves. The test `tests/test_wordfreq.py::test_share` fails. Edge cases near the cutoff behave incorrectly.",
+  "allowed_files": [
+    "src/tokenizer.py",
+    "src/wordfreq.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "wordfreq"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/wordfreq.py",
+    "line": 21,
+    "function": "share"
+  },
+  "failing_tests": [
+    "tests/test_wordfreq.py::test_share"
+  ]
+}

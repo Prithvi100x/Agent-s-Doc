@@ -1,0 +1,24 @@
+{
+  "id": "fixit/inventory-053",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `Inventory.remove()` in src/inventory.py misbehaves. The test `tests/test_inventory.py::test_remove_too_much` fails. It seems to be using the wrong variable somewhere.",
+  "allowed_files": [
+    "src/inventory.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "inventory",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/inventory.py",
+    "line": 21,
+    "function": "remove"
+  },
+  "failing_tests": [
+    "tests/test_inventory.py::test_remove_too_much"
+  ]
+}

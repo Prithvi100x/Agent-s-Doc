@@ -1,0 +1,26 @@
+{
+  "id": "fixit/textutils-135",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`truncate()` in src/textutils.py is broken. The test `tests/test_textutils.py::test_truncate_long_text` fails. It does the opposite of what the condition should do.",
+  "allowed_files": [
+    "src/textutils.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "textutils"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/textutils.py",
+    "line": 16,
+    "function": "truncate"
+  },
+  "failing_tests": [
+    "tests/test_textutils.py::test_truncate_long_text",
+    "tests/test_textutils.py::test_truncate_short_text_untouched",
+    "tests/test_textutils.py::test_truncate_tiny_limit"
+  ]
+}

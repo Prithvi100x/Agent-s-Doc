@@ -1,0 +1,25 @@
+{
+  "id": "fixit/roman-101",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`to_roman()` in src/roman.py gives the wrong result. The test `tests/test_roman.py::test_to_roman` fails. The result is off by one.",
+  "allowed_files": [
+    "src/roman.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "hard",
+    "roman"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/roman.py",
+    "line": 4,
+    "function": null
+  },
+  "failing_tests": [
+    "tests/test_roman.py::test_is_valid",
+    "tests/test_roman.py::test_to_roman"
+  ]
+}

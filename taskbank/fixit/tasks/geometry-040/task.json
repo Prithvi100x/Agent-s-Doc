@@ -1,0 +1,24 @@
+{
+  "id": "fixit/geometry-040",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`area()` in src/geometry.py is broken. The test `tests/test_geometry.py::test_area_perimeter` fails. Feels like an off-by-one error somewhere.",
+  "allowed_files": [
+    "src/geometry.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "geometry",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/geometry.py",
+    "line": 14,
+    "function": "area"
+  },
+  "failing_tests": [
+    "tests/test_geometry.py::test_area_perimeter"
+  ]
+}

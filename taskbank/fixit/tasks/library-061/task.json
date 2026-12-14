@@ -1,0 +1,26 @@
+{
+  "id": "fixit/library-061",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`Library.return_book()` in src/library.py gives the wrong result. The test `tests/test_library.py::test_fine_cap` fails. This used to work.",
+  "allowed_files": [
+    "src/fines.py",
+    "src/library.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "library"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/library.py",
+    "line": 18,
+    "function": "days_late"
+  },
+  "failing_tests": [
+    "tests/test_library.py::test_fine_cap",
+    "tests/test_library.py::test_return_late_fine"
+  ]
+}

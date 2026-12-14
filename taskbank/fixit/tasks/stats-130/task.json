@@ -1,0 +1,24 @@
+{
+  "id": "fixit/stats-130",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`mode()` in src/statkit.py is broken. The test `tests/test_statkit.py::test_mode_prefers_smallest_on_tie` fails. Some values look swapped.",
+  "allowed_files": [
+    "src/statkit.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "medium",
+    "stats"
+  ],
+  "mutation": {
+    "operator": "swapped_args",
+    "file": "src/statkit.py",
+    "line": 30,
+    "function": "mode"
+  },
+  "failing_tests": [
+    "tests/test_statkit.py::test_mode_prefers_smallest_on_tie"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "fixit/search-113",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `binary_search()` in src/searching.py. The test `tests/test_searching.py::test_binary_search_hits` fails. It seems to be using the wrong variable somewhere.",
+  "allowed_files": [
+    "src/searching.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "search"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/searching.py",
+    "line": 12,
+    "function": "binary_search"
+  },
+  "failing_tests": [
+    "tests/test_searching.py::test_binary_search_hits",
+    "tests/test_searching.py::test_binary_search_miss"
+  ]
+}

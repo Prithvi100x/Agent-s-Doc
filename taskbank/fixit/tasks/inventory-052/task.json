@@ -1,0 +1,30 @@
+{
+  "id": "fixit/inventory-052",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `Inventory.add()` in src/inventory.py misbehaves. The test `tests/test_inventory.py::test_add_accumulates` fails. Feels like an off-by-one error somewhere.",
+  "allowed_files": [
+    "src/inventory.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "inventory",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/inventory.py",
+    "line": 16,
+    "function": "add"
+  },
+  "failing_tests": [
+    "tests/test_inventory.py::test_add_accumulates",
+    "tests/test_inventory.py::test_low_stock_default_threshold",
+    "tests/test_inventory.py::test_remove_everything_is_allowed",
+    "tests/test_inventory.py::test_remove_returns_remaining",
+    "tests/test_inventory.py::test_remove_too_much",
+    "tests/test_inventory.py::test_restock_plan",
+    "tests/test_inventory.py::test_total_value"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "fixit/ratelimit-099",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `Bucket.wait_time()` in src/ratelimit.py misbehaves. The test `tests/test_ratelimit.py::test_wait_time` fails. Calling it without the optional argument gives the wrong answer.",
+  "allowed_files": [
+    "src/ratelimit.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "medium",
+    "ratelimit"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/ratelimit.py",
+    "line": 24,
+    "function": "wait_time"
+  },
+  "failing_tests": [
+    "tests/test_ratelimit.py::test_wait_time"
+  ]
+}

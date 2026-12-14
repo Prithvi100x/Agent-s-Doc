@@ -1,0 +1,24 @@
+{
+  "id": "fixit/stats-128",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`median()` in src/statkit.py gives the wrong result. The test `tests/test_statkit.py::test_median_odd_and_even` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/statkit.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "stats"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/statkit.py",
+    "line": 16,
+    "function": "median"
+  },
+  "failing_tests": [
+    "tests/test_statkit.py::test_median_odd_and_even"
+  ]
+}

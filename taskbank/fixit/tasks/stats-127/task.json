@@ -1,0 +1,24 @@
+{
+  "id": "fixit/stats-127",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`median()` in src/statkit.py gives the wrong result. The test `tests/test_statkit.py::test_median_odd_and_even` fails. Values exactly at the limit are handled the wrong way.",
+  "allowed_files": [
+    "src/statkit.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "stats"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/statkit.py",
+    "line": 14,
+    "function": "median"
+  },
+  "failing_tests": [
+    "tests/test_statkit.py::test_median_odd_and_even"
+  ]
+}

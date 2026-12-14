@@ -1,0 +1,25 @@
+{
+  "id": "fixit/roman-106",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`from_roman()` in src/roman.py gives the wrong result. The test `tests/test_roman.py::test_from_roman` fails. This used to work.",
+  "allowed_files": [
+    "src/roman.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "roman"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/roman.py",
+    "line": 23,
+    "function": "from_roman"
+  },
+  "failing_tests": [
+    "tests/test_roman.py::test_from_roman",
+    "tests/test_roman.py::test_is_valid"
+  ]
+}

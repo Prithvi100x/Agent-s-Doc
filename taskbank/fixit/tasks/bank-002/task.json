@@ -1,0 +1,30 @@
+{
+  "id": "fixit/bank-002",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `Account.apply_interest()` in src/bank.py. The test `tests/test_bank.py::test_interest` fails. This used to work.",
+  "allowed_files": [
+    "src/bank.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "bank",
+    "hard",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/bank.py",
+    "line": 11,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_bank.py::test_default_has_no_overdraft",
+    "tests/test_bank.py::test_deposit",
+    "tests/test_bank.py::test_interest",
+    "tests/test_bank.py::test_transfer",
+    "tests/test_bank.py::test_withdraw_too_much",
+    "tests/test_bank.py::test_withdraw_within_overdraft"
+  ]
+}

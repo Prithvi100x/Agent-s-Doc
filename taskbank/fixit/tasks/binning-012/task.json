@@ -1,0 +1,24 @@
+{
+  "id": "fixit/binning-012",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `histogram()` in src/histo.py. The test `tests/test_histo.py::test_histogram_default_bins` fails. One of the inputs looks ignored, as if another value is used in its place.",
+  "allowed_files": [
+    "src/histo.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "binning",
+    "hard"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/histo.py",
+    "line": 9,
+    "function": "bin_index"
+  },
+  "failing_tests": [
+    "tests/test_histo.py::test_histogram_default_bins"
+  ]
+}

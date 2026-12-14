@@ -1,0 +1,25 @@
+{
+  "id": "fixit/binning-010",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `bin_index()` in src/histo.py. The test `tests/test_histo.py::test_bin_index` fails. It seems to be using the wrong variable somewhere.",
+  "allowed_files": [
+    "src/histo.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "binning",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/histo.py",
+    "line": 7,
+    "function": "bin_index"
+  },
+  "failing_tests": [
+    "tests/test_histo.py::test_bin_index",
+    "tests/test_histo.py::test_histogram_default_bins"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "fixit/wordfreq-145",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`share()` in src/wordfreq.py is broken. The test `tests/test_wordfreq.py::test_share` fails. This used to work.",
+  "allowed_files": [
+    "src/tokenizer.py",
+    "src/wordfreq.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "hard",
+    "smoke",
+    "wordfreq"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/tokenizer.py",
+    "line": 10,
+    "function": "tokens"
+  },
+  "failing_tests": [
+    "tests/test_wordfreq.py::test_frequencies_skip_stopwords_and_short_words",
+    "tests/test_wordfreq.py::test_share"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "fixit/ratelimit-096",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Bug: `Bucket.allow()` in src/ratelimit.py misbehaves. The test `tests/test_ratelimit.py::test_refill_never_exceeds_capacity` fails. One of the inputs looks ignored, as if another value is used in its place.",
+  "allowed_files": [
+    "src/ratelimit.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "ratelimit"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/ratelimit.py",
+    "line": 8,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_ratelimit.py::test_refill_never_exceeds_capacity",
+    "tests/test_ratelimit.py::test_refill_over_time",
+    "tests/test_ratelimit.py::test_wait_time"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "fixit/cart-026",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `Cart.total()` in src/cart.py. The test `tests/test_cart.py::test_coupon` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/cart.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "cart",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/cart.py",
+    "line": 36,
+    "function": "total"
+  },
+  "failing_tests": [
+    "tests/test_cart.py::test_coupon",
+    "tests/test_cart.py::test_total_without_coupon"
+  ]
+}

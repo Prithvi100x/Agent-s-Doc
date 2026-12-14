@@ -1,0 +1,25 @@
+{
+  "id": "fixit/pagination-075",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `page_slice()` in src/paging.py misbehaves. The test `tests/test_paging.py::test_page_slice` fails. Calling it without the optional argument gives the wrong answer.",
+  "allowed_files": [
+    "src/paging.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "medium",
+    "pagination",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/paging.py",
+    "line": 10,
+    "function": "page_slice"
+  },
+  "failing_tests": [
+    "tests/test_paging.py::test_page_slice"
+  ]
+}

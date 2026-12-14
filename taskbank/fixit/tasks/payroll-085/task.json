@@ -1,0 +1,25 @@
+{
+  "id": "fixit/payroll-085",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `net_pay()` in src/payroll.py misbehaves. The test `tests/test_payroll.py::test_net_pay` fails. It seems to be using the wrong variable somewhere.",
+  "allowed_files": [
+    "src/overtime.py",
+    "src/payroll.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "payroll"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/payroll.py",
+    "line": 22,
+    "function": "net_pay"
+  },
+  "failing_tests": [
+    "tests/test_payroll.py::test_net_pay"
+  ]
+}

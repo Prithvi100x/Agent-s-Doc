@@ -1,0 +1,25 @@
+{
+  "id": "fixit/roman-104",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `to_roman()` in src/roman.py. The test `tests/test_roman.py::test_to_roman` fails. The numbers come out badly wrong, as if the math is backwards.",
+  "allowed_files": [
+    "src/roman.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "roman"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/roman.py",
+    "line": 15,
+    "function": "to_roman"
+  },
+  "failing_tests": [
+    "tests/test_roman.py::test_is_valid",
+    "tests/test_roman.py::test_to_roman"
+  ]
+}

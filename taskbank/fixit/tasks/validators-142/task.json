@@ -1,0 +1,24 @@
+{
+  "id": "fixit/validators-142",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `is_valid_age()` in src/validators.py misbehaves. The test `tests/test_validators.py::test_age` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/validators.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "validators"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/validators.py",
+    "line": 35,
+    "function": "is_valid_age"
+  },
+  "failing_tests": [
+    "tests/test_validators.py::test_age"
+  ]
+}

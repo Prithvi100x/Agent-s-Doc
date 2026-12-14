@@ -1,0 +1,24 @@
+{
+  "id": "fixit/temperature-132",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `f_to_c()` in src/thermo.py misbehaves. The test `tests/test_thermo.py::test_f_to_c` fails. The count is one too many or one too few.",
+  "allowed_files": [
+    "src/thermo.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "temperature"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/thermo.py",
+    "line": 9,
+    "function": "f_to_c"
+  },
+  "failing_tests": [
+    "tests/test_thermo.py::test_f_to_c"
+  ]
+}

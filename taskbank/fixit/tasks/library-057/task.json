@@ -1,0 +1,27 @@
+{
+  "id": "fixit/library-057",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`Library.return_book()` in src/library.py is broken. The test `tests/test_library.py::test_fine_cap` fails. Edge cases near the cutoff behave incorrectly.",
+  "allowed_files": [
+    "src/fines.py",
+    "src/library.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "library"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/fines.py",
+    "line": 7,
+    "function": "billable_days"
+  },
+  "failing_tests": [
+    "tests/test_library.py::test_fine_cap",
+    "tests/test_library.py::test_return_late_fine",
+    "tests/test_library.py::test_return_on_time_is_free"
+  ]
+}

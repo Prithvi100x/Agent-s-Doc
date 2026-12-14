@@ -1,0 +1,25 @@
+{
+  "id": "fixit/pricing-088",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `bulk_discount()` in src/pricing.py. The test `tests/test_pricing.py::test_bulk_discount_threshold` fails. Edge cases near the cutoff behave incorrectly.",
+  "allowed_files": [
+    "src/pricing.py",
+    "src/tax.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "pricing"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/pricing.py",
+    "line": 14,
+    "function": "bulk_discount"
+  },
+  "failing_tests": [
+    "tests/test_pricing.py::test_bulk_discount_threshold"
+  ]
+}

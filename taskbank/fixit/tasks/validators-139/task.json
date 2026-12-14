@@ -1,0 +1,24 @@
+{
+  "id": "fixit/validators-139",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`is_valid_email()` in src/validators.py is broken. The test `tests/test_validators.py::test_emails` fails. It seems to go wrong right at the boundary value.",
+  "allowed_files": [
+    "src/validators.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "validators"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/validators.py",
+    "line": 5,
+    "function": "is_valid_email"
+  },
+  "failing_tests": [
+    "tests/test_validators.py::test_emails"
+  ]
+}

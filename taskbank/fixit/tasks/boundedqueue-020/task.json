@@ -1,0 +1,27 @@
+{
+  "id": "fixit/boundedqueue-020",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `RingQueue.push()` in src/bqueue.py. The test `tests/test_bqueue.py::test_fifo_order` fails. One of the inputs looks ignored, as if another value is used in its place.",
+  "allowed_files": [
+    "src/bqueue.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "boundedqueue",
+    "medium",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/bqueue.py",
+    "line": 29,
+    "function": "push"
+  },
+  "failing_tests": [
+    "tests/test_bqueue.py::test_fifo_order",
+    "tests/test_bqueue.py::test_full",
+    "tests/test_bqueue.py::test_wraparound"
+  ]
+}

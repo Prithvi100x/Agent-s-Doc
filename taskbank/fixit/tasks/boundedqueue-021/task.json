@@ -1,0 +1,27 @@
+{
+  "id": "fixit/boundedqueue-021",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `RingQueue.push()` in src/bqueue.py misbehaves. The test `tests/test_bqueue.py::test_default_capacity` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/bqueue.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "boundedqueue",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/bqueue.py",
+    "line": 30,
+    "function": "push"
+  },
+  "failing_tests": [
+    "tests/test_bqueue.py::test_default_capacity",
+    "tests/test_bqueue.py::test_fifo_order",
+    "tests/test_bqueue.py::test_full",
+    "tests/test_bqueue.py::test_wraparound"
+  ]
+}

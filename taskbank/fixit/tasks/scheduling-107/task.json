@@ -1,0 +1,25 @@
+{
+  "id": "fixit/scheduling-107",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `free_slots()` in src/meetings.py. The test `tests/test_meetings.py::test_free_slots_skips_busy` fails. One of the inputs looks ignored, as if another value is used in its place.",
+  "allowed_files": [
+    "src/meetings.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "hard",
+    "scheduling"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/meetings.py",
+    "line": 7,
+    "function": "conflicts"
+  },
+  "failing_tests": [
+    "tests/test_meetings.py::test_first_free",
+    "tests/test_meetings.py::test_free_slots_skips_busy"
+  ]
+}

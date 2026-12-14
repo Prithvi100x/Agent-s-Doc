@@ -1,0 +1,24 @@
+{
+  "id": "fixit/inventory-055",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`Inventory.total_value()` in src/inventory.py is broken. The test `tests/test_inventory.py::test_total_value` fails. The numbers come out badly wrong, as if the math is backwards.",
+  "allowed_files": [
+    "src/inventory.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "inventory"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/inventory.py",
+    "line": 32,
+    "function": "total_value"
+  },
+  "failing_tests": [
+    "tests/test_inventory.py::test_total_value"
+  ]
+}

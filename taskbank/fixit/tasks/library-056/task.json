@@ -1,0 +1,26 @@
+{
+  "id": "fixit/library-056",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`Library.checkout()` in src/library.py is broken. The test `tests/test_library.py::test_return_late_fine` fails. The result is off by one.",
+  "allowed_files": [
+    "src/fines.py",
+    "src/library.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "library"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/fines.py",
+    "line": 3,
+    "function": null
+  },
+  "failing_tests": [
+    "tests/test_library.py::test_return_late_fine",
+    "tests/test_library.py::test_return_within_grace"
+  ]
+}

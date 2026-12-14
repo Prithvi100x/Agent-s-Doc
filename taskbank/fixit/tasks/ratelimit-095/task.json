@@ -1,0 +1,25 @@
+{
+  "id": "fixit/ratelimit-095",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `Bucket` in src/ratelimit.py. The test `tests/test_ratelimit.py::test_burst_up_to_capacity` fails. It seems to be using the wrong variable somewhere.",
+  "allowed_files": [
+    "src/ratelimit.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "ratelimit"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/ratelimit.py",
+    "line": 7,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_ratelimit.py::test_burst_up_to_capacity",
+    "tests/test_ratelimit.py::test_cost"
+  ]
+}

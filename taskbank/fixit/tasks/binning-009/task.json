@@ -1,0 +1,26 @@
+{
+  "id": "fixit/binning-009",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`bin_index()` in src/histo.py gives the wrong result. The test `tests/test_histo.py::test_bin_index` fails. Edge cases near the cutoff behave incorrectly.",
+  "allowed_files": [
+    "src/histo.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "binning",
+    "easy",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/histo.py",
+    "line": 5,
+    "function": "bin_index"
+  },
+  "failing_tests": [
+    "tests/test_histo.py::test_bin_index",
+    "tests/test_histo.py::test_histogram_default_bins"
+  ]
+}

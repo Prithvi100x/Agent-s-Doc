@@ -1,0 +1,25 @@
+{
+  "id": "fixit/library-063",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `Library.on_loan_to()` in src/library.py. The test `tests/test_library.py::test_on_loan_to` fails. It does the opposite of what the condition should do.",
+  "allowed_files": [
+    "src/fines.py",
+    "src/library.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "library"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/library.py",
+    "line": 26,
+    "function": "on_loan_to"
+  },
+  "failing_tests": [
+    "tests/test_library.py::test_on_loan_to"
+  ]
+}

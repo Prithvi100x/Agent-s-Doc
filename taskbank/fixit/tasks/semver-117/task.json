@@ -1,0 +1,25 @@
+{
+  "id": "fixit/semver-117",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`bump()` in src/semver.py is broken. The test `tests/test_semver.py::test_bump` fails. It does the opposite of what the condition should do.",
+  "allowed_files": [
+    "src/semver.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "semver",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/semver.py",
+    "line": 23,
+    "function": "bump"
+  },
+  "failing_tests": [
+    "tests/test_semver.py::test_bump"
+  ]
+}

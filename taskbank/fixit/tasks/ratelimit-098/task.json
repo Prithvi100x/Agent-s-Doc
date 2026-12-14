@@ -1,0 +1,27 @@
+{
+  "id": "fixit/ratelimit-098",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `Bucket.allow()` in src/ratelimit.py. The test `tests/test_ratelimit.py::test_burst_up_to_capacity` fails. It seems to go wrong right at the boundary value.",
+  "allowed_files": [
+    "src/ratelimit.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "ratelimit",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/ratelimit.py",
+    "line": 19,
+    "function": "allow"
+  },
+  "failing_tests": [
+    "tests/test_ratelimit.py::test_burst_up_to_capacity",
+    "tests/test_ratelimit.py::test_cost",
+    "tests/test_ratelimit.py::test_refill_over_time"
+  ]
+}

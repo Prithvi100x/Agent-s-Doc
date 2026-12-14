@@ -1,0 +1,25 @@
+{
+  "id": "fixit/grades-044",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `average()` in src/grades.py misbehaves. The test `tests/test_grades.py::test_average` fails. Feels like an off-by-one error somewhere.",
+  "allowed_files": [
+    "src/grades.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "grades",
+    "medium",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/grades.py",
+    "line": 14,
+    "function": "average"
+  },
+  "failing_tests": [
+    "tests/test_grades.py::test_average"
+  ]
+}

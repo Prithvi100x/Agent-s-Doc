@@ -18,6 +18,7 @@ import importlib
 import json
 import os
 import random
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -102,7 +103,11 @@ def tool_call(name: str, args: dict) -> dict:
 def _seed(headers: dict, body: dict, tier: str) -> int:
     base = headers.get("x-mend-seed") or headers.get("x-mend-run-id") or ""
     msgs = body.get("messages") or []
-    h = hashlib.sha256(f"{base}|{tier}|{len(msgs)}|{json.dumps(msgs[-1:], sort_keys=True)}".encode())
+    last = json.dumps(msgs[-1:], sort_keys=True)
+    # Strip timings and temp paths (e.g. pytest's "in 0.03s") so behaviour is reproducible.
+    last = re.sub(r"\d+\.\d+s\b", "", last)
+    last = re.sub(r"/tmp[^\s\"']*", "", last)
+    h = hashlib.sha256(f"{base}|{tier}|{len(msgs)}|{last}".encode())
     return int(h.hexdigest()[:16], 16)
 
 

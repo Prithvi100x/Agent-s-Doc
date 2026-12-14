@@ -1,0 +1,30 @@
+# Unit tests on every push to main (pull requests run the same tests inside eval-gate.yml,
+# followed by the eval gate, so a PR needs only one job).
+name: ci
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Tests use SQLite, the in-process gateway and the deterministic "sim" model (see tests/conftest.py).
+      MEND_BACKEND: sim
+      MEND_TRACING: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Tests
+        run: python -m pytest -q

@@ -1,6 +1,9 @@
 # Router v1: plain rules. The first matching rule wins; otherwise "default".
 # Features the gateway sees: task_type, prompt_tokens, turn (number of model calls so
 # far in this run), tools (number of tools offered), hint (optional X-Mend-Hint header).
+# Rules use only these generic features, never task ids or task content.
+# Evidence for the bugfix rules: docs/results/routing-v1.md (sim model; rerun on real models
+# with `mend eval-routing --agent fixit --set golden`).
 default: small
 rules:
   - name: long-context
@@ -8,6 +11,18 @@ rules:
     use: big
   - name: hard-hint
     when: {hint: hard}
+    use: big
+  # Diagnosis turns: the first three model calls of a bug fix (read the failing tests, pick the
+  # file and the root cause) decide most of the outcome and have short prompts, so the big
+  # model is cheap there. The routine edit-verify-finish turns that follow, with longer
+  # prompts, go to the small model.
+  - name: bugfix-diagnosis
+    when: {task_type: bugfix, max_turn: 2}
+    use: big
+  # Stuck bug fixes: a run that verifies its first fix and is done needs about 5-6 calls.
+  # Past that, the first attempt failed; escalate the rest of the run to the big model.
+  - name: bugfix-stuck-escalation
+    when: {task_type: bugfix, min_turn: 6}
     use: big
   - name: stuck-escalation
     when: {min_turn: 12}

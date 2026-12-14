@@ -1,0 +1,26 @@
+{
+  "id": "fixit/pagination-077",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`has_next()` in src/paging.py gives the wrong result. The test `tests/test_paging.py::test_has_next` fails. It does the opposite of what the condition should do.",
+  "allowed_files": [
+    "src/paging.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "pagination"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/paging.py",
+    "line": 17,
+    "function": "has_next"
+  },
+  "failing_tests": [
+    "tests/test_paging.py::test_has_next",
+    "tests/test_paging.py::test_page_links_ends",
+    "tests/test_paging.py::test_page_links_middle"
+  ]
+}

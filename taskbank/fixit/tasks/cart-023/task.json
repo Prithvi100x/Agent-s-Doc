@@ -1,0 +1,27 @@
+{
+  "id": "fixit/cart-023",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`Cart.add()` in src/cart.py gives the wrong result. The test `tests/test_cart.py::test_add_and_count` fails. Calling it without the optional argument gives the wrong answer.",
+  "allowed_files": [
+    "src/cart.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "cart",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/cart.py",
+    "line": 14,
+    "function": "add"
+  },
+  "failing_tests": [
+    "tests/test_cart.py::test_add_and_count",
+    "tests/test_cart.py::test_cart_limit",
+    "tests/test_cart.py::test_coupon",
+    "tests/test_cart.py::test_total_without_coupon"
+  ]
+}

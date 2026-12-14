@@ -1,0 +1,27 @@
+{
+  "id": "fixit/boundedqueue-019",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `RingQueue.pop()` in src/bqueue.py. The test `tests/test_bqueue.py::test_empty` fails. Not sure where the problem is.",
+  "allowed_files": [
+    "src/bqueue.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "boundedqueue",
+    "hard",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/bqueue.py",
+    "line": 23,
+    "function": "is_empty"
+  },
+  "failing_tests": [
+    "tests/test_bqueue.py::test_empty",
+    "tests/test_bqueue.py::test_fifo_order",
+    "tests/test_bqueue.py::test_wraparound"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "fixit/library-062",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `Library.return_book()` in src/library.py. The test `tests/test_library.py::test_fine_cap` fails. Some values look swapped.",
+  "allowed_files": [
+    "src/fines.py",
+    "src/library.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "library",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "swapped_args",
+    "file": "src/library.py",
+    "line": 21,
+    "function": "return_book"
+  },
+  "failing_tests": [
+    "tests/test_library.py::test_fine_cap",
+    "tests/test_library.py::test_return_late_fine",
+    "tests/test_library.py::test_return_on_time_is_free",
+    "tests/test_library.py::test_return_within_grace"
+  ]
+}

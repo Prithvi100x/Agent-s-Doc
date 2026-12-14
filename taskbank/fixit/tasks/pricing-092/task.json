@@ -1,0 +1,27 @@
+{
+  "id": "fixit/pricing-092",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`checkout()` in src/pricing.py is broken. The test `tests/test_pricing.py::test_checkout_big_order_ca` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/pricing.py",
+    "src/tax.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "pricing"
+  ],
+  "mutation": {
+    "operator": "swapped_args",
+    "file": "src/tax.py",
+    "line": 9,
+    "function": "rate_for"
+  },
+  "failing_tests": [
+    "tests/test_pricing.py::test_checkout_big_order_ca",
+    "tests/test_pricing.py::test_checkout_small_order_ny",
+    "tests/test_pricing.py::test_checkout_unknown_region"
+  ]
+}

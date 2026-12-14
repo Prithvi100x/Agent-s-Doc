@@ -1,0 +1,25 @@
+{
+  "id": "fixit/grades-045",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`pass_count()` in src/grades.py is broken. The test `tests/test_grades.py::test_pass_count` fails. It does the opposite of what the condition should do.",
+  "allowed_files": [
+    "src/grades.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "grades",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/grades.py",
+    "line": 18,
+    "function": "pass_count"
+  },
+  "failing_tests": [
+    "tests/test_grades.py::test_pass_count"
+  ]
+}

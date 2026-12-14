@@ -1,0 +1,45 @@
+# Nightly traffic schedule
+
+Mend's dashboards and weekly charts need a long, steady history of runs, so the demo
+agents get a mix of tasks every night from the traffic generator (`mend/traffic.py`).
+Every run it starts is tagged `source=traffic`, so charts can show it as generated
+traffic, never as real usage.
+
+Run it by hand first:
+
+```bash
+mend traffic run --n 20                     # one batch, all available agents
+mend traffic run --n 20 --agents fixit --seed 7
+mend traffic run --loop --n 12 --interval 600 --hours 5   # what the schedule runs
+```
+
+Options: `--agents a,b` (default: every agent in the registry that imports),
+`--concurrency` (worker threads, default 2), `--exclude-sets holdout,...` (default:
+none), `--seed` (default: random, printed in the summary), `--loop` with `--interval`
+seconds, and `--hours` or `--batches` to stop.
+
+## macOS (launchd)
+
+`com.mend.traffic.plist` starts at 02:00 every night.
+
+```bash
+mkdir -p logs
+sed "s|__MEND_HOME__|$PWD|g" deploy/schedule/com.mend.traffic.plist > ~/Library/LaunchAgents/com.mend.traffic.plist
+launchctl load ~/Library/LaunchAgents/com.mend.traffic.plist
+launchctl start com.mend.traffic     # optional: run once now to test
+```
+
+launchd runs a missed job when the Mac wakes. A sleeping MacBook does not run jobs, so
+keep it on power with sleep disabled overnight (or use `pmset repeat wakeorpoweron`).
+To remove the job, run `launchctl unload ~/Library/LaunchAgents/com.mend.traffic.plist`.
+
+## Linux / cron
+
+Paste the two lines in `crontab.txt` into `crontab -e`, with `MEND_HOME` set to your checkout.
+
+## Notes
+
+- Postgres, the gateway and Ollama must be up (`mend up`). On a laptop with 16 GB of RAM,
+  keep `--concurrency` at 2. Local models are the bottleneck, not the generator.
+- Output goes to `logs/traffic.log`: one summary per batch, with runs, pass rate and cost.
+  If the backend is the sim test double, the summary says so.

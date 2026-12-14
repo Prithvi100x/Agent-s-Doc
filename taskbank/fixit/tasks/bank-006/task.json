@@ -1,0 +1,24 @@
+{
+  "id": "fixit/bank-006",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`Account.apply_interest()` in src/bank.py is broken. The test `tests/test_bank.py::test_interest` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/bank.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "bank",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/bank.py",
+    "line": 32,
+    "function": "apply_interest"
+  },
+  "failing_tests": [
+    "tests/test_bank.py::test_interest"
+  ]
+}

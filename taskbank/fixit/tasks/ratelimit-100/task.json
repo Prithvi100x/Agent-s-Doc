@@ -1,0 +1,24 @@
+{
+  "id": "fixit/ratelimit-100",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `Bucket.wait_time()` in src/ratelimit.py. The test `tests/test_ratelimit.py::test_wait_time` fails. It seems to be using the wrong variable somewhere.",
+  "allowed_files": [
+    "src/ratelimit.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "ratelimit"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/ratelimit.py",
+    "line": 26,
+    "function": "wait_time"
+  },
+  "failing_tests": [
+    "tests/test_ratelimit.py::test_wait_time"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "fixit/temperature-133",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `comfort()` in src/thermo.py. The test `tests/test_thermo.py::test_comfort_bands` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/thermo.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "temperature"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/thermo.py",
+    "line": 13,
+    "function": "comfort"
+  },
+  "failing_tests": [
+    "tests/test_thermo.py::test_comfort_bands",
+    "tests/test_thermo.py::test_comfort_custom"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "fixit/temperature-131",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`c_to_f()` in src/thermo.py gives the wrong result. The test `tests/test_thermo.py::test_c_to_f` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/thermo.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "temperature"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/thermo.py",
+    "line": 5,
+    "function": "c_to_f"
+  },
+  "failing_tests": [
+    "tests/test_thermo.py::test_c_to_f",
+    "tests/test_thermo.py::test_daily_summary"
+  ]
+}

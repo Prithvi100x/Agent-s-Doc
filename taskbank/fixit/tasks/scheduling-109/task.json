@@ -1,0 +1,26 @@
+{
+  "id": "fixit/scheduling-109",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`free_slots()` in src/meetings.py gives the wrong result. The test `tests/test_meetings.py::test_free_slots_skips_busy` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/meetings.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "scheduling"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/meetings.py",
+    "line": 15,
+    "function": "free_slots"
+  },
+  "failing_tests": [
+    "tests/test_meetings.py::test_first_free",
+    "tests/test_meetings.py::test_free_slots_skips_busy",
+    "tests/test_meetings.py::test_free_slots_whole_day"
+  ]
+}

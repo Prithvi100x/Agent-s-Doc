@@ -1,0 +1,24 @@
+{
+  "id": "fixit/durations-037",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `parse_duration()` in src/durations.py misbehaves. The test `tests/test_durations.py::test_parse_errors` fails. The numbers come out badly wrong, as if the math is backwards.",
+  "allowed_files": [
+    "src/durations.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "durations",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/durations.py",
+    "line": 17,
+    "function": "parse_duration"
+  },
+  "failing_tests": [
+    "tests/test_durations.py::test_parse_errors"
+  ]
+}

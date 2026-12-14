@@ -1,0 +1,24 @@
+{
+  "id": "fixit/matrix-072",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`identity()` in src/matrix.py gives the wrong result. The test `tests/test_matrix.py::test_identity` fails. Values exactly at the limit are handled the wrong way.",
+  "allowed_files": [
+    "src/matrix.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "matrix"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/matrix.py",
+    "line": 9,
+    "function": "identity"
+  },
+  "failing_tests": [
+    "tests/test_matrix.py::test_identity"
+  ]
+}

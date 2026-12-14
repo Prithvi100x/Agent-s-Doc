@@ -1,0 +1,24 @@
+{
+  "id": "fixit/validators-141",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`is_valid_zip()` in src/validators.py is broken. The test `tests/test_validators.py::test_zip` fails. The count is one too many or one too few.",
+  "allowed_files": [
+    "src/validators.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "medium",
+    "validators"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/validators.py",
+    "line": 31,
+    "function": "is_valid_zip"
+  },
+  "failing_tests": [
+    "tests/test_validators.py::test_zip"
+  ]
+}

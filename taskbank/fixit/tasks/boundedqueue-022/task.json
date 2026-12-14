@@ -1,0 +1,25 @@
+{
+  "id": "fixit/boundedqueue-022",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`RingQueue.pop()` in src/bqueue.py gives the wrong result. The test `tests/test_bqueue.py::test_fifo_order` fails. Feels like an off-by-one error somewhere.",
+  "allowed_files": [
+    "src/bqueue.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "boundedqueue",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/bqueue.py",
+    "line": 37,
+    "function": "pop"
+  },
+  "failing_tests": [
+    "tests/test_bqueue.py::test_fifo_order",
+    "tests/test_bqueue.py::test_wraparound"
+  ]
+}

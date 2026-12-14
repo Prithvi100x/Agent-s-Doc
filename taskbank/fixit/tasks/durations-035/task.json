@@ -1,0 +1,26 @@
+{
+  "id": "fixit/durations-035",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`parse_duration()` in src/durations.py gives the wrong result. The test `tests/test_durations.py::test_parse_basic` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/durations.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "durations",
+    "hard"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/durations.py",
+    "line": 3,
+    "function": null
+  },
+  "failing_tests": [
+    "tests/test_durations.py::test_format",
+    "tests/test_durations.py::test_format_show_zero",
+    "tests/test_durations.py::test_parse_basic"
+  ]
+}

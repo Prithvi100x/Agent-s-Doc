@@ -1,0 +1,25 @@
+{
+  "id": "fixit/grades-043",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`letter()` in src/grades.py is broken. The test `tests/test_grades.py::test_letter_boundaries` fails. Edge cases near the cutoff behave incorrectly.",
+  "allowed_files": [
+    "src/grades.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "grades"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/grades.py",
+    "line": 8,
+    "function": "letter"
+  },
+  "failing_tests": [
+    "tests/test_grades.py::test_letter_boundaries",
+    "tests/test_grades.py::test_report"
+  ]
+}

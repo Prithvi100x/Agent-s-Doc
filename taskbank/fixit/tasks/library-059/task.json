@@ -1,0 +1,27 @@
+{
+  "id": "fixit/library-059",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`Library.checkout()` in src/library.py gives the wrong result. The test `tests/test_library.py::test_return_late_fine` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/fines.py",
+    "src/library.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "library"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/library.py",
+    "line": 13,
+    "function": "checkout"
+  },
+  "failing_tests": [
+    "tests/test_library.py::test_return_late_fine",
+    "tests/test_library.py::test_return_on_time_is_free",
+    "tests/test_library.py::test_return_within_grace"
+  ]
+}

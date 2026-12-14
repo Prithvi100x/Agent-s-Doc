@@ -1,0 +1,24 @@
+{
+  "id": "fixit/pagination-076",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `page_slice()` in src/paging.py misbehaves. The test `tests/test_paging.py::test_page_slice` fails. It seems to be using the wrong variable somewhere.",
+  "allowed_files": [
+    "src/paging.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "pagination"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/paging.py",
+    "line": 13,
+    "function": "page_slice"
+  },
+  "failing_tests": [
+    "tests/test_paging.py::test_page_slice"
+  ]
+}

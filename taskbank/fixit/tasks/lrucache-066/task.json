@@ -1,0 +1,24 @@
+{
+  "id": "fixit/lrucache-066",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `LRUCache.put()` in src/lru.py. The test `tests/test_lru.py::test_hit_rate` fails. Not sure where the problem is.",
+  "allowed_files": [
+    "src/lru.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "lrucache"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/lru.py",
+    "line": 10,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_lru.py::test_hit_rate"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "fixit/csvparse-029",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`parse()` in src/csvlite.py gives the wrong result. The test `tests/test_csvlite.py::test_parse_skips_blank_lines` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/csvlite.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "csvparse",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/csvlite.py",
+    "line": 21,
+    "function": "parse"
+  },
+  "failing_tests": [
+    "tests/test_csvlite.py::test_column",
+    "tests/test_csvlite.py::test_parse_skips_blank_lines",
+    "tests/test_csvlite.py::test_to_dicts"
+  ]
+}

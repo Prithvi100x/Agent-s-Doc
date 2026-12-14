@@ -1,0 +1,24 @@
+{
+  "id": "fixit/lrucache-065",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Something is wrong with `LRUCache` in src/lru.py. The test `tests/test_lru.py::test_hit_rate` fails. Feels like an off-by-one error somewhere.",
+  "allowed_files": [
+    "src/lru.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "hard",
+    "lrucache"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/lru.py",
+    "line": 9,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_lru.py::test_hit_rate"
+  ]
+}

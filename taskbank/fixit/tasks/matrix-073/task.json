@@ -1,0 +1,24 @@
+{
+  "id": "fixit/matrix-073",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `add()` in src/matrix.py. The test `tests/test_matrix.py::test_add` fails. One of the inputs looks ignored, as if another value is used in its place.",
+  "allowed_files": [
+    "src/matrix.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "matrix",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/matrix.py",
+    "line": 18,
+    "function": "add"
+  },
+  "failing_tests": [
+    "tests/test_matrix.py::test_add"
+  ]
+}

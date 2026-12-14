@@ -1,0 +1,28 @@
+{
+  "id": "fixit/wordfreq-146",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`share()` in src/wordfreq.py gives the wrong result. The test `tests/test_wordfreq.py::test_share` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/tokenizer.py",
+    "src/wordfreq.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "hard",
+    "wordfreq"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/tokenizer.py",
+    "line": 16,
+    "function": "content_words"
+  },
+  "failing_tests": [
+    "tests/test_wordfreq.py::test_frequencies_skip_stopwords_and_short_words",
+    "tests/test_wordfreq.py::test_share",
+    "tests/test_wordfreq.py::test_top_n_default",
+    "tests/test_wordfreq.py::test_top_n_one"
+  ]
+}

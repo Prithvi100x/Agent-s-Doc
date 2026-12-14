@@ -1,0 +1,28 @@
+{
+  "id": "fixit/payroll-082",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `gross_pay()` in src/payroll.py misbehaves. The test `tests/test_payroll.py::test_gross_exactly_forty` fails. Looks like the calculation uses the wrong arithmetic operator.",
+  "allowed_files": [
+    "src/overtime.py",
+    "src/payroll.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "payroll"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/payroll.py",
+    "line": 10,
+    "function": "gross_pay"
+  },
+  "failing_tests": [
+    "tests/test_payroll.py::test_gross_exactly_forty",
+    "tests/test_payroll.py::test_gross_regular",
+    "tests/test_payroll.py::test_gross_with_overtime",
+    "tests/test_payroll.py::test_net_pay"
+  ]
+}

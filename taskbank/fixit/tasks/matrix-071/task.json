@@ -1,0 +1,26 @@
+{
+  "id": "fixit/matrix-071",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `shape()` in src/matrix.py misbehaves. The test `tests/test_matrix.py::test_shape` fails. It does the opposite of what the condition should do.",
+  "allowed_files": [
+    "src/matrix.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "matrix"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/matrix.py",
+    "line": 5,
+    "function": "shape"
+  },
+  "failing_tests": [
+    "tests/test_matrix.py::test_multiply",
+    "tests/test_matrix.py::test_shape",
+    "tests/test_matrix.py::test_transpose"
+  ]
+}

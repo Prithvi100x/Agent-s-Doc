@@ -1,0 +1,24 @@
+{
+  "id": "fixit/lrucache-064",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Bug: `LRUCache.put()` in src/lru.py misbehaves. The test `tests/test_lru.py::test_default_capacity_is_three` fails. It only breaks when I rely on the default arguments.",
+  "allowed_files": [
+    "src/lru.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "lrucache"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/lru.py",
+    "line": 6,
+    "function": "__init__"
+  },
+  "failing_tests": [
+    "tests/test_lru.py::test_default_capacity_is_three"
+  ]
+}

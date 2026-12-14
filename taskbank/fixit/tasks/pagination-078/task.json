@@ -1,0 +1,25 @@
+{
+  "id": "fixit/pagination-078",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`page_links()` in src/paging.py is broken. The test `tests/test_paging.py::test_page_links_ends` fails. It seems to go wrong right at the boundary value.",
+  "allowed_files": [
+    "src/paging.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "pagination"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/paging.py",
+    "line": 22,
+    "function": "page_links"
+  },
+  "failing_tests": [
+    "tests/test_paging.py::test_page_links_ends",
+    "tests/test_paging.py::test_page_links_middle"
+  ]
+}

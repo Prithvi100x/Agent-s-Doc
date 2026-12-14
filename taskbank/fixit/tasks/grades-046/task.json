@@ -1,0 +1,25 @@
+{
+  "id": "fixit/grades-046",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`curve()` in src/grades.py gives the wrong result. The test `tests/test_grades.py::test_curve_never_down_and_capped` fails. This used to work.",
+  "allowed_files": [
+    "src/grades.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "grades",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/grades.py",
+    "line": 25,
+    "function": "curve"
+  },
+  "failing_tests": [
+    "tests/test_grades.py::test_curve_never_down_and_capped",
+    "tests/test_grades.py::test_curve_up"
+  ]
+}

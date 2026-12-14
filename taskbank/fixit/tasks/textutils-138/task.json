@@ -1,0 +1,24 @@
+{
+  "id": "fixit/textutils-138",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`is_palindrome()` in src/textutils.py is broken. The test `tests/test_textutils.py::test_palindromes` fails. The result is off by one.",
+  "allowed_files": [
+    "src/textutils.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "textutils"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/textutils.py",
+    "line": 40,
+    "function": "is_palindrome"
+  },
+  "failing_tests": [
+    "tests/test_textutils.py::test_palindromes"
+  ]
+}

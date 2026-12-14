@@ -1,0 +1,40 @@
+# Grafana Tempo 3.x, single binary (target: all), local disk storage.
+# Traces arrive from the OpenTelemetry Collector over OTLP gRPC (tempo:4317).
+# Retention: 30 days (720h), as the plan requires; older blocks are deleted automatically.
+stream_over_http_enabled: true
+
+server:
+  http_listen_port: 3200
+  log_level: warn
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/blocks
+    wal:
+      path: /var/tempo/wal
+
+# In Tempo 3 compaction and retention run in the backend scheduler/worker
+# (the old top-level `compactor:` block is gone). Set both so either path keeps 30 days.
+backend_scheduler:
+  provider:
+    compaction:
+      compaction:
+        block_retention: 720h
+
+backend_worker:
+  compaction:
+    block_retention: 720h
+
+usage_report:
+  reporting_enabled: false

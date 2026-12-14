@@ -1,0 +1,24 @@
+{
+  "id": "fixit/csvparse-028",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`to_dicts()` in src/csvlite.py gives the wrong result. The test `tests/test_csvlite.py::test_to_dicts` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/csvlite.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "csvparse",
+    "hard"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/csvlite.py",
+    "line": 14,
+    "function": "parse_line"
+  },
+  "failing_tests": [
+    "tests/test_csvlite.py::test_to_dicts"
+  ]
+}

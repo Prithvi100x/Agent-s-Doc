@@ -1,0 +1,24 @@
+{
+  "id": "fixit/bank-005",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "`Account.withdraw()` in src/bank.py gives the wrong result. The test `tests/test_bank.py::test_withdraw_within_overdraft` fails. This used to work.",
+  "allowed_files": [
+    "src/bank.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "bank",
+    "hard"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/bank.py",
+    "line": 23,
+    "function": "available"
+  },
+  "failing_tests": [
+    "tests/test_bank.py::test_withdraw_within_overdraft"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "fixit/ratelimit-097",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `Bucket._refill()` in src/ratelimit.py misbehaves. The test `tests/test_ratelimit.py::test_refill_never_exceeds_capacity` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/ratelimit.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "ratelimit"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/ratelimit.py",
+    "line": 13,
+    "function": "_refill"
+  },
+  "failing_tests": [
+    "tests/test_ratelimit.py::test_refill_never_exceeds_capacity",
+    "tests/test_ratelimit.py::test_refill_over_time",
+    "tests/test_ratelimit.py::test_wait_time"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "fixit/payroll-083",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Something is wrong with `withholding()` in src/payroll.py. The test `tests/test_payroll.py::test_withholding_brackets` fails. Values exactly at the limit are handled the wrong way.",
+  "allowed_files": [
+    "src/overtime.py",
+    "src/payroll.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "payroll"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/payroll.py",
+    "line": 15,
+    "function": "withholding"
+  },
+  "failing_tests": [
+    "tests/test_payroll.py::test_net_pay",
+    "tests/test_payroll.py::test_withholding_brackets"
+  ]
+}

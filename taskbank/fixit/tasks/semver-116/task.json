@@ -1,0 +1,24 @@
+{
+  "id": "fixit/semver-116",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`parse()` in src/semver.py gives the wrong result. The test `tests/test_semver.py::test_parse` fails. The logic seems to combine things the wrong way.",
+  "allowed_files": [
+    "src/semver.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "semver"
+  ],
+  "mutation": {
+    "operator": "wrong_operator",
+    "file": "src/semver.py",
+    "line": 7,
+    "function": "parse"
+  },
+  "failing_tests": [
+    "tests/test_semver.py::test_parse"
+  ]
+}

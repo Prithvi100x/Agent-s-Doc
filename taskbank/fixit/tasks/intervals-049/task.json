@@ -1,0 +1,25 @@
+{
+  "id": "fixit/intervals-049",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`merge()` in src/intervals.py is broken. The test `tests/test_intervals.py::test_merge_touching_and_overlapping` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/intervals.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "intervals"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/intervals.py",
+    "line": 19,
+    "function": "merge"
+  },
+  "failing_tests": [
+    "tests/test_intervals.py::test_merge_touching_and_overlapping",
+    "tests/test_intervals.py::test_total_covered"
+  ]
+}

@@ -60,11 +60,17 @@ def version_id(files: dict[str, str]) -> str:
 
 def register(files: dict[str, str], parent: str | None = None, note: str | None = None) -> str:
     vid = version_id(files)
-    with db.engine().begin() as c:
+    from sqlalchemy.exc import IntegrityError
+    with db.engine().connect() as c:
         exists = c.execute(select(schema.config_versions.c.id).where(schema.config_versions.c.id == vid)).first()
-        if not exists:
-            c.execute(schema.config_versions.insert().values(
-                id=vid, parent_id=parent, files=files, code_commit=code_commit(), note=note, created_at=db.now()))
+    if not exists:
+        try:
+            with db.engine().begin() as c:
+                c.execute(schema.config_versions.insert().values(
+                    id=vid, parent_id=parent, files=files, code_commit=code_commit(), note=note,
+                    created_at=db.now()))
+        except IntegrityError:
+            pass  # registered concurrently by another thread or process
     return vid
 
 
@@ -111,10 +117,9 @@ def _kv_get(c, key: str):
 
 
 def _kv_set(c, key: str, value) -> None:
-    if _kv_get(c, key) is None:
+    n = c.execute(schema.settings_kv.update().where(schema.settings_kv.c.key == key).values(value=value)).rowcount
+    if not n:
         c.execute(schema.settings_kv.insert().values(key=key, value=value))
-    else:
-        c.execute(schema.settings_kv.update().where(schema.settings_kv.c.key == key).values(value=value))
 
 
 def sync_disk() -> str:

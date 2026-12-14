@@ -1,0 +1,24 @@
+{
+  "id": "fixit/binning-013",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `histogram()` in src/histo.py misbehaves. The test `tests/test_histo.py::test_histogram_default_bins` fails. Calling it without the optional argument gives the wrong answer.",
+  "allowed_files": [
+    "src/histo.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "binning",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/histo.py",
+    "line": 12,
+    "function": "histogram"
+  },
+  "failing_tests": [
+    "tests/test_histo.py::test_histogram_default_bins"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "fixit/pricing-087",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`subtotal()` in src/pricing.py gives the wrong result. The test `tests/test_pricing.py::test_subtotal` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/pricing.py",
+    "src/tax.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "pricing"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/pricing.py",
+    "line": 10,
+    "function": "subtotal"
+  },
+  "failing_tests": [
+    "tests/test_pricing.py::test_checkout_big_order_ca",
+    "tests/test_pricing.py::test_checkout_exempt",
+    "tests/test_pricing.py::test_checkout_small_order_ny",
+    "tests/test_pricing.py::test_checkout_unknown_region",
+    "tests/test_pricing.py::test_subtotal"
+  ]
+}

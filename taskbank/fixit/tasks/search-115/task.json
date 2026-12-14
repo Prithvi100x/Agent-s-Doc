@@ -1,0 +1,24 @@
+{
+  "id": "fixit/search-115",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `first_greater()` in src/searching.py misbehaves. The test `tests/test_searching.py::test_first_greater` fails. It seems to go wrong right at the boundary value.",
+  "allowed_files": [
+    "src/searching.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "easy",
+    "search"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/searching.py",
+    "line": 25,
+    "function": "first_greater"
+  },
+  "failing_tests": [
+    "tests/test_searching.py::test_first_greater"
+  ]
+}

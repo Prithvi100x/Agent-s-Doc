@@ -1,0 +1,24 @@
+{
+  "id": "fixit/temperature-134",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `daily_summary()` in src/thermo.py misbehaves. The test `tests/test_thermo.py::test_daily_summary` fails. This used to work.",
+  "allowed_files": [
+    "src/thermo.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "medium",
+    "temperature"
+  ],
+  "mutation": {
+    "operator": "swapped_args",
+    "file": "src/thermo.py",
+    "line": 22,
+    "function": "daily_summary"
+  },
+  "failing_tests": [
+    "tests/test_thermo.py::test_daily_summary"
+  ]
+}

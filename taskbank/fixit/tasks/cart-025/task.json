@@ -1,0 +1,24 @@
+{
+  "id": "fixit/cart-025",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`Cart.remove()` in src/cart.py gives the wrong result. The test `tests/test_cart.py::test_remove_partial_and_all` fails. Values exactly at the limit are handled the wrong way.",
+  "allowed_files": [
+    "src/cart.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "cart",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/cart.py",
+    "line": 23,
+    "function": "remove"
+  },
+  "failing_tests": [
+    "tests/test_cart.py::test_remove_partial_and_all"
+  ]
+}

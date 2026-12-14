@@ -1,0 +1,24 @@
+{
+  "id": "fixit/validators-140",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `is_strong_password()` in src/validators.py misbehaves. The test `tests/test_validators.py::test_strong_password` fails. It only breaks when I rely on the default arguments.",
+  "allowed_files": [
+    "src/validators.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "validators"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/validators.py",
+    "line": 26,
+    "function": "is_strong_password"
+  },
+  "failing_tests": [
+    "tests/test_validators.py::test_strong_password"
+  ]
+}

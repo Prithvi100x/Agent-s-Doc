@@ -1,0 +1,24 @@
+{
+  "id": "fixit/stats-129",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`variance()` in src/statkit.py is broken. The test `tests/test_statkit.py::test_variance_sample_and_population` fails. It only breaks when I rely on the default arguments.",
+  "allowed_files": [
+    "src/statkit.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "stats"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/statkit.py",
+    "line": 19,
+    "function": "variance"
+  },
+  "failing_tests": [
+    "tests/test_statkit.py::test_variance_sample_and_population"
+  ]
+}

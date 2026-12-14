@@ -1,0 +1,25 @@
+{
+  "id": "fixit/shipping-122",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `cheapest()` in src/shipping.py. The test `tests/test_shipping.py::test_cheapest` fails. Some values look swapped.",
+  "allowed_files": [
+    "src/shipping.py",
+    "src/zones.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "shipping"
+  ],
+  "mutation": {
+    "operator": "swapped_args",
+    "file": "src/shipping.py",
+    "line": 22,
+    "function": "cheapest"
+  },
+  "failing_tests": [
+    "tests/test_shipping.py::test_cheapest"
+  ]
+}

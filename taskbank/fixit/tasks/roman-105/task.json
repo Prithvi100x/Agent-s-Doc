@@ -1,0 +1,25 @@
+{
+  "id": "fixit/roman-105",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`from_roman()` in src/roman.py is broken. The test `tests/test_roman.py::test_from_roman` fails. Feels like an off-by-one error somewhere.",
+  "allowed_files": [
+    "src/roman.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "roman"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/roman.py",
+    "line": 20,
+    "function": "from_roman"
+  },
+  "failing_tests": [
+    "tests/test_roman.py::test_from_roman",
+    "tests/test_roman.py::test_is_valid"
+  ]
+}

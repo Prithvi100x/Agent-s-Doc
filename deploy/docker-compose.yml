@@ -1,0 +1,110 @@
+# Mend local stack: Postgres, OpenTelemetry Collector, Grafana Tempo, Prometheus, Grafana.
+#
+#   mend up            # or: docker compose -f deploy/docker-compose.yml up -d
+#   mend down          # add --volumes to delete all data
+#
+# What is NOT in here, on purpose:
+#   * Ollama runs natively on the Mac. Docker on macOS cannot use the Apple GPU, so a model
+#     inside a container would run on the CPU only and be several times slower.
+#   * The Mend gateway (`mend gateway`) also runs on the host, next to Ollama, so model calls
+#     never cross the Docker VM boundary. Prometheus reaches it at host.docker.internal:8787.
+#
+# Memory: every service has a mem_limit; the total is about 2.4 GB, inside the plan's
+# 3 GB budget for Docker on a 16 GB laptop. All ports are bound to 127.0.0.1 only.
+name: mend
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_USER: mend
+      POSTGRES_PASSWORD: mend
+      POSTGRES_DB: mend
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=60"]
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mend -d mend"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317"     # OTLP gRPC
+      - "127.0.0.1:4318:4318"     # OTLP HTTP (the Mend SDK default)
+      - "127.0.0.1:13133:13133"   # health check
+    depends_on:
+      - tempo
+    mem_limit: 192m
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:3.1.2
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempodata:/var/tempo
+    ports:
+      - "127.0.0.1:3200:3200"     # Tempo HTTP API (query by trace id, TraceQL)
+    mem_limit: 768m
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # the gateway runs on the host (Linux needs this line)
+    ports:
+      - "127.0.0.1:9090:9090"
+    mem_limit: 512m
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Lets anonymous viewers use Explore, so the trace_id links in the dashboard open Tempo traces.
+      # Viewers still cannot save dashboards.
+      GF_USERS_VIEWERS_CAN_EDIT: "true"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/mend-overview.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  tempodata:
+  promdata:
+  grafanadata:

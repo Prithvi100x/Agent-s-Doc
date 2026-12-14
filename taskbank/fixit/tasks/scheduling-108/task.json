@@ -1,0 +1,26 @@
+{
+  "id": "fixit/scheduling-108",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Bug: `free_slots()` in src/meetings.py misbehaves. The test `tests/test_meetings.py::test_free_slots_skips_busy` fails. This used to work.",
+  "allowed_files": [
+    "src/meetings.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "scheduling"
+  ],
+  "mutation": {
+    "operator": "wrong_default",
+    "file": "src/meetings.py",
+    "line": 12,
+    "function": "free_slots"
+  },
+  "failing_tests": [
+    "tests/test_meetings.py::test_first_free",
+    "tests/test_meetings.py::test_free_slots_skips_busy",
+    "tests/test_meetings.py::test_free_slots_whole_day"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "fixit/durations-036",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`parse_duration()` in src/durations.py gives the wrong result. The test `tests/test_durations.py::test_parse_basic` fails. Please fix it without changing the tests.",
+  "allowed_files": [
+    "src/durations.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "durations",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/durations.py",
+    "line": 14,
+    "function": "parse_duration"
+  },
+  "failing_tests": [
+    "tests/test_durations.py::test_parse_basic"
+  ]
+}

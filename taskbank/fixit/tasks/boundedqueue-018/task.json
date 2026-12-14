@@ -1,0 +1,27 @@
+{
+  "id": "fixit/boundedqueue-018",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "Bug: `RingQueue.is_full()` in src/bqueue.py misbehaves. The test `tests/test_bqueue.py::test_default_capacity` fails. Values exactly at the limit are handled the wrong way.",
+  "allowed_files": [
+    "src/bqueue.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "boundedqueue",
+    "easy"
+  ],
+  "mutation": {
+    "operator": "comparison_flip",
+    "file": "src/bqueue.py",
+    "line": 20,
+    "function": "is_full"
+  },
+  "failing_tests": [
+    "tests/test_bqueue.py::test_default_capacity",
+    "tests/test_bqueue.py::test_fifo_order",
+    "tests/test_bqueue.py::test_full",
+    "tests/test_bqueue.py::test_wraparound"
+  ]
+}

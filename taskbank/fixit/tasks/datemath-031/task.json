@@ -1,0 +1,24 @@
+{
+  "id": "fixit/datemath-031",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`day_of_year()` in src/datemath.py gives the wrong result. The test `tests/test_datemath.py::test_day_of_year` fails. Some values look swapped.",
+  "allowed_files": [
+    "src/datemath.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "datemath",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "swapped_args",
+    "file": "src/datemath.py",
+    "line": 23,
+    "function": "day_of_year"
+  },
+  "failing_tests": [
+    "tests/test_datemath.py::test_day_of_year"
+  ]
+}

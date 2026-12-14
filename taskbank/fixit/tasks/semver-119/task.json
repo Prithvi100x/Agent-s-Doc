@@ -1,0 +1,24 @@
+{
+  "id": "fixit/semver-119",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`latest()` in src/semver.py is broken. The test `tests/test_semver.py::test_latest` fails. One of the inputs looks ignored, as if another value is used in its place.",
+  "allowed_files": [
+    "src/semver.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "semver"
+  ],
+  "mutation": {
+    "operator": "wrong_variable",
+    "file": "src/semver.py",
+    "line": 32,
+    "function": "latest"
+  },
+  "failing_tests": [
+    "tests/test_semver.py::test_latest"
+  ]
+}

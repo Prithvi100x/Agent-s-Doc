@@ -1,0 +1,24 @@
+{
+  "id": "fixit/search-114",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "Something is wrong with `binary_search()` in src/searching.py. The test `tests/test_searching.py::test_binary_search_hits` fails. The count is one too many or one too few.",
+  "allowed_files": [
+    "src/searching.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "medium",
+    "search"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/searching.py",
+    "line": 13,
+    "function": "binary_search"
+  },
+  "failing_tests": [
+    "tests/test_searching.py::test_binary_search_hits"
+  ]
+}

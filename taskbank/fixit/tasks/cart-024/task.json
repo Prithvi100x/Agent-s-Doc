@@ -1,0 +1,27 @@
+{
+  "id": "fixit/cart-024",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "medium",
+  "description": "`Cart.add()` in src/cart.py gives the wrong result. The test `tests/test_cart.py::test_add_and_count` fails. The count is one too many or one too few.",
+  "allowed_files": [
+    "src/cart.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "cart",
+    "medium"
+  ],
+  "mutation": {
+    "operator": "off_by_one",
+    "file": "src/cart.py",
+    "line": 17,
+    "function": "add"
+  },
+  "failing_tests": [
+    "tests/test_cart.py::test_add_and_count",
+    "tests/test_cart.py::test_coupon",
+    "tests/test_cart.py::test_remove_partial_and_all",
+    "tests/test_cart.py::test_total_without_coupon"
+  ]
+}

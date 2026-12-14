@@ -1,0 +1,27 @@
+{
+  "id": "fixit/payroll-079",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "hard",
+  "description": "Bug: `net_pay()` in src/payroll.py misbehaves. The test `tests/test_payroll.py::test_net_pay` fails. Not sure where the problem is.",
+  "allowed_files": [
+    "src/overtime.py",
+    "src/payroll.py"
+  ],
+  "set": "bank",
+  "tags": [
+    "hard",
+    "payroll"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/overtime.py",
+    "line": 8,
+    "function": "split_hours"
+  },
+  "failing_tests": [
+    "tests/test_payroll.py::test_gross_regular",
+    "tests/test_payroll.py::test_gross_with_overtime",
+    "tests/test_payroll.py::test_net_pay"
+  ]
+}

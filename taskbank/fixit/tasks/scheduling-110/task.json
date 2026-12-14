@@ -1,0 +1,27 @@
+{
+  "id": "fixit/scheduling-110",
+  "agent": "fixit",
+  "task_type": "bugfix",
+  "difficulty": "easy",
+  "description": "`free_slots()` in src/meetings.py gives the wrong result. The test `tests/test_meetings.py::test_free_slots_skips_busy` fails. A check seems to be inverted.",
+  "allowed_files": [
+    "src/meetings.py"
+  ],
+  "set": "golden",
+  "tags": [
+    "easy",
+    "scheduling",
+    "smoke"
+  ],
+  "mutation": {
+    "operator": "missing_condition",
+    "file": "src/meetings.py",
+    "line": 16,
+    "function": "free_slots"
+  },
+  "failing_tests": [
+    "tests/test_meetings.py::test_first_free",
+    "tests/test_meetings.py::test_free_slots_skips_busy",
+    "tests/test_meetings.py::test_free_slots_whole_day"
+  ]
+}
