@@ -12,7 +12,7 @@
 ![OpenTelemetry](https://img.shields.io/badge/traces-OpenTelemetry-f5a800?logo=opentelemetry&logoColor=white)
 
 [How it works](#-how-it-works) · [Results](#-results-so-far) · [Quick start](#-quick-start) ·
-[Architecture](#%EF%B8%8F-architecture) · [Design doc](docs/design.md) · [Results page](docs/index.html)
+[Architecture](#%EF%B8%8F-architecture) · [Design doc](docs/design.md) · [Live results page](https://prithvi100x.github.io/Agent-s-Doc/)
 
 </div>
 
