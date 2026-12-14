@@ -5,7 +5,7 @@
 ### A doctor for AI agents: it notices when they break, finds a fix, proves the fix works, and ships it safely.
 
 [![CI](https://github.com/Prithvi100x/Agent-s-Doc/actions/workflows/ci.yml/badge.svg)](https://github.com/Prithvi100x/Agent-s-Doc/actions/workflows/ci.yml)
-[![Eval gate](https://github.com/Prithvi100x/Agent-s-Doc/actions/workflows/eval-gate.yml/badge.svg)](https://github.com/Prithvi100x/Agent-s-Doc/actions/workflows/eval-gate.yml)
+[![Eval gate](https://github.com/Prithvi100x/Agent-s-Doc/actions/workflows/eval-gate.yml/badge.svg?event=pull_request)](https://github.com/Prithvi100x/Agent-s-Doc/actions/workflows/eval-gate.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Runs locally](https://img.shields.io/badge/runs-100%25%20local-6f42c1)
