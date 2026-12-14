@@ -10,7 +10,9 @@ from pathlib import Path
 
 
 def _load_dotenv(path: Path) -> None:
-    if not path.exists():
+    # Tests set AGENTSDOC_NO_DOTENV=1 so a developer's .env (investigator role URL, API keys,
+    # gateway URL) never leaks into them.
+    if os.environ.get("AGENTSDOC_NO_DOTENV") or not path.exists():
         return
     for line in path.read_text().splitlines():
         line = line.strip()
