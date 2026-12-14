@@ -125,7 +125,7 @@ def test_dashboard_matches_builder():
 
 
 def test_dashboard_structure(dashboard):
-    assert dashboard["title"] == "Agent’s Doc overview" and dashboard["uid"] == "agentsdoc-overview"
+    assert dashboard["title"] == "Agent's Doc overview" and dashboard["uid"] == "agentsdoc-overview"
     ids = [p["id"] for p in dashboard["panels"]]
     assert len(ids) == len(set(ids))
     names = {v["name"] for v in dashboard["templating"]["list"]}

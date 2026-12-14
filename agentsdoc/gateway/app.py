@@ -37,7 +37,7 @@ COST = Counter("agentsdoc_llm_cost_usd_total", "Cost in USD", ["agent", "model"]
 TOKENS = Counter("agentsdoc_llm_tokens_total", "Tokens", ["agent", "model", "direction"])
 
 log = logging.getLogger("agentsdoc.gateway")
-app = FastAPI(title="Agent’s Doc gateway", version="0.1.0")
+app = FastAPI(title="Agent's Doc gateway", version="0.1.0")
 
 
 def _features(body: dict, headers: dict) -> dict[str, Any]:
@@ -155,7 +155,7 @@ async def chat(request: Request):
     body = await request.json()
     headers = {k.lower(): v for k, v in request.headers.items()}
     if body.get("stream"):
-        return JSONResponse({"error": {"message": "streaming is not supported by the Agent’s Doc gateway yet",
+        return JSONResponse({"error": {"message": "streaming is not supported by the Agent's Doc gateway yet",
                                        "type": "invalid_request_error"}}, status_code=400)
     run_id = headers.get("x-agentsdoc-run-id")
     agent = headers.get("x-agentsdoc-agent", "")

@@ -1,4 +1,4 @@
-"""Build deploy/grafana/dashboards/agentsdoc-overview.json (the provisioned "Agent’s Doc overview" dashboard).
+"""Build deploy/grafana/dashboards/agentsdoc-overview.json (the provisioned "Agent's Doc overview" dashboard).
 
 The dashboard is generated so the SQL lives in one readable place and stays consistent
 (filters, data source ids, layout). Re-run after editing:
@@ -146,10 +146,10 @@ def tempo_explore_url() -> str:
 
 # ---------------------------------------------------------------- panels -------------------------
 INTRO = """\
-**Agent’s Doc overview.** Runs, failures, cost and latency of the agents Agent’s Doc watches, read straight from the
-Agent’s Doc database (Postgres), plus gateway metrics from Prometheus and traces in Tempo.
+**Agent's Doc overview.** Runs, failures, cost and latency of the agents Agent's Doc watches, read straight from the
+Agent's Doc database (Postgres), plus gateway metrics from Prometheus and traces in Tempo.
 
-**Demo traffic is generated.** Rows with `source = traffic` come from Agent’s Doc's traffic generator
+**Demo traffic is generated.** Rows with `source = traffic` come from Agent's Doc's traffic generator
 (scheduled synthetic tasks), `eval` from eval runs, `replay` from shadow replays and `chaos` from
 fault-injection drills; only `real` is organic use. Use the **source** filter above to include or exclude
 them. When the gateway runs with `AGENTSDOC_BACKEND=sim`, answers come from the *sim* test-double model, not a
@@ -390,7 +390,7 @@ def build() -> dict:
          "current": {"selected": True, "text": ["All"], "value": ["$__all"]}, "options": [], "sort": 1},
         {"name": "source", "label": "source", "type": "custom", "multi": True, "includeAll": True,
          "allValue": ALL, "query": "real,traffic,eval,replay,chaos",
-         "description": "real = organic use; traffic = generated demo traffic; eval/replay/chaos = Agent’s Doc's own "
+         "description": "real = organic use; traffic = generated demo traffic; eval/replay/chaos = Agent's Doc's own "
                         "eval runs, shadow replays and fault drills.",
          "current": {"selected": True, "text": ["All"], "value": ["$__all"]},
          "options": []},
@@ -400,7 +400,7 @@ def build() -> dict:
 
     return {
         "uid": "agentsdoc-overview",
-        "title": "Agent’s Doc overview",
+        "title": "Agent's Doc overview",
         "tags": ["agentsdoc"],
         "timezone": "browser",
         "editable": True,

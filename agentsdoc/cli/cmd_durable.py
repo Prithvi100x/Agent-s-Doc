@@ -24,7 +24,7 @@ def register(app: typer.Typer) -> None:
                                             help="PENDING, SUCCESS, ERROR, CANCELLED, ... (default: all)"),
                  limit: int = typer.Option(20, "--limit", "-n"),
                  as_json: bool = typer.Option(False, "--json")):
-        """List durable workflows (newest first) with their Agent’s Doc run. PENDING = crashed or still running."""
+        """List durable workflows (newest first) with their Agent's Doc run. PENDING = crashed or still running."""
         from agentsdoc import durable
         rows = durable.list_workflows(status=[status.upper()] if status else None, limit=limit)
         if as_json:

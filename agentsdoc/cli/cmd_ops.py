@@ -4,7 +4,7 @@ The local stack (Postgres, OpenTelemetry Collector, Tempo, Prometheus, Grafana) 
 from deploy/docker-compose.yml. Two things run on the host instead, on purpose:
 
 * Ollama, natively, because Docker on a Mac cannot use the Apple GPU;
-* the Agent’s Doc gateway (`agentsdoc gateway`), next to Ollama, so model calls never cross the Docker VM.
+* the Agent's Doc gateway (`agentsdoc gateway`), next to Ollama, so model calls never cross the Docker VM.
   Prometheus scrapes it at host.docker.internal:8787.
 """
 from __future__ import annotations
@@ -238,6 +238,109 @@ def check_ollama() -> list[Check]:
     return out
 
 
+MIN_OLLAMA_CTX = 16384
+
+
+def ollama_context_lengths() -> dict[str, int | None] | None:
+    """Context length of each model Ollama has loaded right now (from the native /api/ps).
+
+    Recent Ollama versions report "context_length" per loaded model; older ones do not
+    (value None). Returns None if Ollama is not reachable."""
+    r = _http_get(_ollama_api_base() + "/api/ps", timeout=2.0)
+    if r is None or r.status_code != 200:
+        return None
+    try:
+        models = r.json().get("models") or []
+    except ValueError:
+        return {}
+    out: dict[str, int | None] = {}
+    for m in models:
+        if not isinstance(m, dict):
+            continue
+        ctx = m.get("context_length")
+        out[str(m.get("name") or m.get("model") or "?")] = ctx if isinstance(ctx, int) else None
+    return out
+
+
+def check_ollama_context() -> Check:
+    """Ollama's default context window (a few thousand tokens) silently truncates agent conversations,
+    and its OpenAI-compatible endpoint ignores per-request num_ctx: it must be set on the server."""
+    fix = (f"set it on the server: `launchctl setenv OLLAMA_CONTEXT_LENGTH {MIN_OLLAMA_CTX}` and restart "
+           "Ollama (docs/mac-setup.md)")
+    if settings().backend == "sim":
+        return Check("ollama context", OK, "not used (AGENTSDOC_BACKEND=sim)")
+    ctx = ollama_context_lengths()
+    if ctx is None:
+        return Check("ollama context", WARN, "unknown (Ollama not reachable); " + fix)
+    if not ctx:
+        return Check("ollama context", WARN, "unknown (no model loaded; run an agent once, then re-run doctor); "
+                                             "make sure " + fix.replace("set it", "the context length is set"))
+    small = {n: c for n, c in ctx.items() if c is None or c < MIN_OLLAMA_CTX}
+    if small:
+        desc = ", ".join(f"{n}={'unknown' if c is None else c}" for n, c in small.items())
+        return Check("ollama context", WARN, f"context length below {MIN_OLLAMA_CTX} or not reported ({desc}): "
+                                             "long conversations get silently truncated; " + fix)
+    return Check("ollama context", OK, ", ".join(f"{n}={c}" for n, c in ctx.items()))
+
+
+def real_model_availability(cfg: dict | None = None) -> dict[str, tuple[list[str], list[str]]]:
+    """For each alias: (usable real chain entries, what to do for the unusable ones).
+
+    sim/* entries never count: outside AGENTSDOC_BACKEND=sim the gateway drops them."""
+    cfg = _models_config() if cfg is None else cfg
+    backend = settings().backend
+    reachable, pulled, _ = ollama_status()
+    have = {_norm_model(p) for p in pulled if p}
+    providers = cfg.get("providers") or {}
+    out: dict[str, tuple[list[str], list[str]]] = {}
+    for alias, spec in (cfg.get("aliases") or {}).items():
+        ok, todo = [], []
+        for entry in (spec or {}).get("chain") or []:
+            if not isinstance(entry, str) or "/" not in entry or entry.startswith("sim/"):
+                continue
+            prov, model = entry.split("/", 1)
+            if prov == "ollama":
+                if not reachable:
+                    todo.append(f"{entry}: Ollama not running")
+                elif _norm_model(model) not in have:
+                    todo.append(f"{entry}: run `ollama pull {model}`")
+                else:
+                    ok.append(entry)
+            elif backend == "local":
+                continue
+            else:
+                env = (providers.get(prov) or {}).get("key_env")
+                if env and not os.environ.get(env):
+                    todo.append(f"{entry}: set {env}")
+                elif prov in providers:
+                    ok.append(entry)
+        out[alias] = (ok, todo)
+    return out
+
+
+def check_real_models() -> Check:
+    if settings().backend == "sim":
+        return Check("real models", WARN, "AGENTSDOC_BACKEND=sim: no real model is used")
+    avail = real_model_availability()
+    none = {a: todo for a, (ok, todo) in avail.items() if not ok}
+    if none:
+        detail = "; ".join(f"{a}: " + (", ".join(t) if t else "no real model in its chain") for a, t in none.items())
+        return Check("real models", FAIL, "NO real model reachable for " + detail +
+                     " -> the gateway answers HTTP 503 for these aliases (sim is never used as a fallback)")
+    return Check("real models", OK, ", ".join(f"{a} -> {ok[0]}" for a, (ok, _) in avail.items()))
+
+
+def check_privilege_separation() -> Check:
+    url = settings().db_url
+    if not url.startswith("postgres"):
+        return Check("investigator role", OK, "SQLite: no database roles (privilege separation needs Postgres)")
+    if os.environ.get("AGENTSDOC_INVESTIGATOR_DB_URL"):
+        return Check("investigator role", OK, "AGENTSDOC_INVESTIGATOR_DB_URL set: the investigator runs as a "
+                                              "restricted database role in a subprocess")
+    return Check("investigator role", WARN, "AGENTSDOC_INVESTIGATOR_DB_URL not set: the investigator runs with the "
+                                            "owner database role. Run `agentsdoc db-roles` and export the URL it prints")
+
+
 def check_api_keys() -> Check:
     envs = api_key_envs()
     have = [f"{p} ({e})" for p, e in envs if os.environ.get(e)]
@@ -265,7 +368,8 @@ def run_doctor() -> list[Check]:
     """All checks; each one is isolated so a crash in one never hides the others."""
     checks: list[Check] = []
     probes = [check_docker, check_db, check_collector, check_tempo, check_prometheus, check_grafana,
-              check_gateway, check_backend, check_ollama, check_api_keys]
+              check_gateway, check_backend, check_ollama, check_ollama_context, check_api_keys,
+              check_real_models, check_privilege_separation]
     for probe in probes:
         try:
             res = probe()
@@ -517,7 +621,7 @@ def register(app: typer.Typer) -> None:
             typer.echo(f"error: could not listen on port {port} at {', '.join(hosts)}", err=True)
             raise typer.Exit(1)
         where = ", ".join(f"http://{sk.getsockname()[0]}:{port}" for sk in socks)
-        typer.echo(f"Agent’s Doc gateway on {where}  (backend={s.backend}, db={_redact(s.db_url)}, "
+        typer.echo(f"Agent's Doc gateway on {where}  (backend={s.backend}, db={_redact(s.db_url)}, "
                    f"otlp={s.otlp_endpoint if s.tracing else 'off'})")
         if s.backend == "sim":
             typer.echo("NOTE AGENTSDOC_BACKEND=sim: answers come from the sim test double, not a real model.")

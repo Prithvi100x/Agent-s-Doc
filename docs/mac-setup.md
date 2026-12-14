@@ -43,6 +43,48 @@ the file changes, trust them over this table. Ollama keeps only the models in us
 ones after 5 minutes; to keep the 8B fallback from sitting next to the 4B model, set
 `OLLAMA_MAX_LOADED_MODELS=1` (in the app's environment, or before `ollama serve`).
 
+**No silent simulation.** The `sim/*` entries at the end of each chain are the test double for CI and tests. They
+are used only with `AGENTSDOC_BACKEND=sim`. With `ollama` or `local` they are dropped: if no real model in a chain
+answers, the gateway returns HTTP 503 with the reason (Ollama not running, `ollama pull <model>`, missing key).
+`agentsdoc doctor` shows the same thing per alias in its "real models" line.
+
+### Context length (set this before the first run)
+
+Ollama's default context window is a few thousand tokens. Agent conversations (a system prompt, tool schemas,
+file contents and test output) go past that within a few turns, and Ollama then **drops the start of the
+conversation without any error**. Its OpenAI-compatible endpoint, which the gateway uses, ignores a per-request
+`num_ctx`, so set the context length on the server, to at least 16384:
+
+```bash
+launchctl setenv OLLAMA_CONTEXT_LENGTH 16384    # Ollama app; then quit and reopen the app
+# or, when you run it in a terminal:
+OLLAMA_CONTEXT_LENGTH=16384 ollama serve
+```
+
+`agentsdoc doctor` reads the context length of each loaded model from Ollama (`ollama ps` shows it too) and warns
+when it is below 16384. A longer context costs memory (the KV cache grows with it); 16384 keeps `qwen3:4b`
+around 3.5 GB.
+
+### Qwen3 thinking
+
+Qwen3 "thinks" before it answers by default: slower on a laptop, and the `<think>...</think>` text gets in the way
+of tool calls and answers. For the model-name prefixes in `providers.ollama.no_think_models` (default `qwen3`),
+the gateway sends `"think": false` and adds Qwen3's soft switch `/no_think` to the system message. Agents, the
+judge and the investigator also strip any `<think>` block that still comes back (`agentsdoc/llm/text.py`), so
+it never enters the history or the graded answer. Remove `qwen3` from that list to let it think.
+
+### Model swapping on 16 GB
+
+With no API key set, `big` and `investigator` fall back to `qwen3:8b` (about 5-6 GB) and the judge to
+`gemma3:4b`. Together with `qwen3:4b` that is more than 16 GB can hold, so Ollama swaps models in and out, and
+each swap costs several seconds. Two ways to keep it light:
+
+- `OLLAMA_MAX_LOADED_MODELS=1`: only one model in memory at a time (slower when tiers alternate, never out of memory).
+- One local model for everything except the judge: in `config/models.yaml` replace `ollama/qwen3:8b` with
+  `ollama/qwen3:4b` in the `big` and `investigator` chains. The router's small/big split then only matters for
+  hosted models, so say so next to any routing numbers you publish. Keep the judge on a different family
+  (`gemma3:4b`).
+
 ## 3. Docker Desktop: cap its memory
 
 Docker Desktop -> Settings -> Resources -> Memory: **3 GB** (4 GB at most), CPUs 4, swap 1 GB. The compose

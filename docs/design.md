@@ -122,8 +122,24 @@ reject without running anything:
 * **path policy**: config proposals may touch only the agent's prompts, `routing.yaml` and `guardrails.yaml`;
   code proposals only the agent's own package, never its sim policy, task bank, tests, the eval suite, the gate,
   approval rules, privilege policy (`deploy/postgres/`), model prices or the platform package;
+* **grading harness**: each agent's checks live in its own `grading.py` (`examples/<agent>/grading.py`), a
+  protected file. A code proposal may not touch `verify()`/`grade()`, any `run.check(...)` line, or any line that
+  names the harness or rebinds the graders;
+* **diff headers**: every path `git apply` would touch (read with `git apply --numstat --summary`, plus the
+  diff's own `diff --git`/`---`/`+++` headers) must pass the path policy; renames, copies, mode changes and binary
+  patches are rejected, so a path cannot be smuggled past the hunk parser;
 * **literal-string scanner**: rejects a diff that copies a distinctive string from any eval case input
   (the classic "if the task mentions X, answer Y").
+
+**What the gate isolates.** A code candidate runs in a subprocess, from a temp copy of the repo with the patch
+applied. Its grading harness is loaded from the BASE tree before the patched agent is imported, and the worker
+checks after the run that nothing replaced or rebound it (a tampered run fails the gate). The subprocess gets a
+scrubbed environment: no API keys or tokens, no investigator DB URL, the gate's own backend, and
+`AGENTSDOC_GATE_DB_URL` (a restricted DB role) when the operator sets one. On a real backend with free-API keys
+set, the gate refuses to run code candidates with the embedded gateway (which would need the keys in-process) and
+asks for the gateway server instead. This is **not a sandbox**: there is no container, no network isolation and
+no syscall filter, so candidate code can still read files the user can read. Code proposals always need a human
+approval for that reason; run the gate in a container or VM if you accept fixes from models you do not trust.
 
 Then paired eval runs (same seeds for baseline and candidate, 3 repeats). A candidate passes only if all hold:
 

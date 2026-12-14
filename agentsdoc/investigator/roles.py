@@ -3,7 +3,7 @@
     from agentsdoc.investigator import roles
     url = roles.apply(password="...")     # returns the URL for AGENTSDOC_INVESTIGATOR_DB_URL
 
-Runs as the table owner (the main AGENTSDOC_DB_URL), after Agent’s Doc has created its tables.
+Runs as the table owner (the main AGENTSDOC_DB_URL), after Agent's Doc has created its tables.
 Postgres only: SQLite has no roles; there the investigator shares the main connection and
 privilege separation is limited to what the investigator code path can do.
 """

@@ -78,9 +78,40 @@ def resolve_chain(cfg: dict, alias: str) -> list[str]:
     if backend == "sim":
         sims = [c for c in chain if c.startswith("sim/")]
         return sims or [f"sim/{alias}"]
+    # Real mode: the sim test double is NEVER a silent fallback. If no real model in the chain
+    # answers, the gateway returns 503 naming what to fix (pull a model, set a key, start Ollama).
+    real = [c for c in chain if not c.startswith("sim/")]
     if backend == "local":
-        return [c for c in chain if c.split("/", 1)[0] in ("ollama", "sim")]
-    return chain
+        real = [c for c in real if c.split("/", 1)[0] == "ollama"]
+    if not real:
+        raise ModelUnavailable(
+            f"no real model configured for {alias!r} with AGENTSDOC_BACKEND={backend} "
+            f"(add an ollama/<model> entry to its chain in config/models.yaml, "
+            f"or set AGENTSDOC_BACKEND=sim to use the test double)")
+    return real
+
+
+NO_THINK_TAG = "/no_think"
+
+
+def no_think(pcfg: dict, model: str) -> bool:
+    """True if thinking should be turned off for this provider model.
+
+    providers.<name>.no_think_models in models.yaml lists model-name prefixes (e.g. "qwen3").
+    Qwen3 "thinks" by default: slow on a laptop, and the <think> text pollutes answers."""
+    prefixes = (pcfg or {}).get("no_think_models") or []
+    return any(model.startswith(str(p)) for p in prefixes)
+
+
+def with_no_think(messages: list) -> list:
+    """Copy of messages with Qwen3's documented soft switch " /no_think" added to the system message."""
+    out = [dict(m) if isinstance(m, dict) else m for m in messages]
+    for m in out:
+        if isinstance(m, dict) and m.get("role") == "system" and isinstance(m.get("content"), str):
+            if NO_THINK_TAG not in m["content"]:
+                m["content"] = m["content"].rstrip() + " " + NO_THINK_TAG
+            return out
+    return [{"role": "system", "content": NO_THINK_TAG}, *out]
 
 
 _http = httpx.Client(timeout=httpx.Timeout(180.0, connect=3.0))
@@ -105,10 +136,16 @@ def _call_provider(cfg: dict, entry: str, body: dict, headers: dict) -> dict:
     url = _expand(pcfg["base_url"]).rstrip("/") + "/chat/completions"
     payload = {k: v for k, v in body.items() if k not in ("stream",)}
     payload["model"] = model
+    if no_think(pcfg, model):
+        payload["think"] = False   # honoured by Ollama versions that support it; ignored otherwise
+        payload["messages"] = with_no_think(payload.get("messages") or [])
     try:
         r = _http.post(url, json=payload, headers={"Authorization": f"Bearer {key}"})
     except httpx.HTTPError as e:
         _down_until[provider] = time.time() + 30
+        if provider == "ollama" and isinstance(e, httpx.ConnectError):
+            raise ModelUnavailable(f"ollama: not reachable at {url.rsplit('/chat/', 1)[0]} "
+                                   f"(start Ollama: open the app or run `ollama serve`)") from e
         raise ModelUnavailable(f"{provider}: {e.__class__.__name__}: {e}") from e
     if r.status_code in (404,) and provider == "ollama":
         raise ModelUnavailable(f"ollama: model {model} not pulled (run: ollama pull {model})")
@@ -141,4 +178,5 @@ def complete(alias: str, body: dict, headers: dict | None = None, cfg: dict | No
         resp["model"] = entry
         return ModelResult(resp, alias, entry, tin, tout, price(cfg, alias, tin, tout), latency,
                            fallback_used=i > 0, errors=errors)
-    raise ModelUnavailable(f"no model available for {alias!r}: " + "; ".join(errors))
+    raise ModelUnavailable(f"no model available for {alias!r} (AGENTSDOC_BACKEND={settings().backend}): "
+                           + "; ".join(errors) + ". Run `agentsdoc doctor` for details.")

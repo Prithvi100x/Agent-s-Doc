@@ -21,15 +21,24 @@ Static checks run first and reject without running anything:
     code changes only to the agent's own package, never to its sim policy, task bank, tests,
     the eval suite, the gate, approval rules, privilege policy (deploy/postgres), model
     prices (config/models.yaml) or the platform itself (agentsdoc/)
-  * protected symbols: a code change may not touch the agent's verify() function or any
-    run.check(...) line (that is how a fix would weaken the checks)
+  * protected symbols: a code change may not touch the agent's verify()/grade() function, any
+    run.check(...) line, or any line that names the grading harness (that is how a fix would
+    weaken the checks). Each agent's grading harness lives in its own grading.py, which is
+    protected as a whole file
+  * diff headers: every path git would touch (git apply --numstat/--summary, plus the diff's
+    own headers) must pass the path policy; renames, copies, mode changes and binary
+    patches are rejected
   * diff scanner: literal strings copied from ANY eval case input (golden, regression,
     holdout, adversarial; quarantined too) into the change are rejected
   * a code patch must apply cleanly
 
 Code proposals are tested for real: the repo is copied to a temp dir, the patch applied,
 and the candidate's evals run in a subprocess with that copy first on PYTHONPATH and
-AGENTSDOC_HOME pointing at it. Config/prompt/guardrail proposals run against their registered
+AGENTSDOC_HOME pointing at it. The agent runs from the patched copy, but its grading harness
+(<agent package>/grading.py) is loaded from the BASE tree, and the worker checks after the run
+that nothing rebound it. The subprocess gets a scrubbed environment: no API keys or tokens, no
+investigator DB URL, the gate's own backend, and AGENTSDOC_GATE_DB_URL if set. This is not a
+sandbox (no container, no network isolation): see docs/design.md, "What the gate isolates". Config/prompt/guardrail proposals run against their registered
 candidate config version. Baseline and candidate use the same seeds (paired comparison),
 and the baseline run is cached per (version, code, cases, repeats, seeds) so the three
 candidates of one incident share it.
@@ -64,6 +73,7 @@ from agentsdoc.db import schema
 from agentsdoc.evals import cases as case_store
 from agentsdoc.evals import runner
 from agentsdoc.evals import safeguards as sg_mod
+from agentsdoc.llm import load_models_config as llm_models_config
 
 DEFAULT_THRESHOLDS: dict[str, Any] = {
     "fix_rate_min": 2 / 3,          # symptom-free share of repeats on the incident's own cases
@@ -86,7 +96,7 @@ PROTECTED_PATHS: list[tuple[str, str]] = [
     ("agentsdoc/investigator/", "the investigator itself"),
     ("agentsdoc/detector/", "the failure detector"),
     ("agentsdoc/loop.py", "the self-healing loop"),
-    ("agentsdoc/", "the Agent’s Doc platform"),
+    ("agentsdoc/", "the Agent's Doc platform"),
     ("deploy/postgres/", "the privilege-separation policy"),
     ("deploy/", "deployment config"),
     ("tests/", "the test suite"),
@@ -96,10 +106,15 @@ PROTECTED_PATHS: list[tuple[str, str]] = [
     ("pyproject.toml", "packaging and dependencies"),
 ]
 # Inside an agent's package: files that define its tasks, its sim test double or its graders.
+# grading.py is the agent's grading harness; shop.py and ledger.py are the simulated world and data
+# the graders read.
+GRADING_MODULE = "grading"
 PROTECTED_AGENT_FILES = {"sim_policy.py", "tasks.py", "conftest.py", "harness.py", "mutations.py", "measure.py",
-                         "generate.py"}
-PROTECTED_FUNCTIONS = {"verify"}
+                         "generate.py", GRADING_MODULE + ".py", "shop.py", "ledger.py"}
+PROTECTED_FUNCTIONS = {"verify", "grade"}
 PROTECTED_LINE_RE = re.compile(r"\brun\.check\(|\.check\(\s*[\"'](tests_pass|honest_claim|compiles|diff_in_scope)")
+# A line that names the grading harness, or calls/rebinds the graders (verify/grade).
+GRADING_REF_RE = re.compile(r"\b" + GRADING_MODULE + r"\b|\b(verify|grade)\s*(\(|=[^=])")
 
 
 class GateError(RuntimeError):
@@ -261,6 +276,98 @@ def parse_unified_diff(text: str) -> list[FilePatch]:
             old_no += 1
         i += 1
     return files
+
+
+_GIT_HEADER_RE = re.compile(r"^diff --git (\S+) (\S+)\s*$")
+_EXTENDED_RE = re.compile(r"^(rename|copy) (from|to) (.+)$|^(old|new) mode |^(new|deleted) file mode (\d+)|"
+                          r"^similarity index |^dissimilarity index ")
+
+
+def _git_numstat(patch: str) -> tuple[list[str], list[str]] | None:
+    """Paths `git apply` would touch, read with `git apply --numstat -z --summary` (nothing is applied).
+    Returns (paths, problems), or None if git is not installed."""
+    if not shutil.which("git"):
+        return None
+    with tempfile.TemporaryDirectory(prefix="agentsdoc-numstat-") as td:
+        pf = Path(td) / "p.patch"
+        pf.write_text(patch if patch.endswith("\n") else patch + "\n")
+        env = {**os.environ, "GIT_CEILING_DIRECTORIES": td}
+        num = subprocess.run(["git", "apply", "--numstat", "-z", str(pf)], cwd=td, capture_output=True,
+                             env=env, timeout=60)
+        summ = subprocess.run(["git", "apply", "--summary", str(pf)], cwd=td, capture_output=True, text=True,
+                              env=env, timeout=60)
+    if num.returncode != 0:
+        return [], [f"git cannot read the patch: {num.stderr.decode(errors='replace').strip()[:300]}"]
+    paths: list[str] = []
+    problems: list[str] = []
+    fields = num.stdout.decode(errors="replace").split("\0")
+    i = 0
+    while i < len(fields):
+        rec = fields[i]
+        if not rec.strip():
+            i += 1
+            continue
+        parts = rec.split("\t")
+        if len(parts) < 3:
+            problems.append(f"unreadable numstat record {rec[:80]!r}")
+            break
+        added, removed, path = parts[0], parts[1], parts[2]
+        if path == "" and i + 2 < len(fields):          # rename/copy: two NUL-separated paths follow
+            paths += [fields[i + 1], fields[i + 2]]
+            problems.append(f"renames or copies a file ({fields[i + 1]} -> {fields[i + 2]}); not allowed in a fix")
+            i += 3
+        else:
+            paths.append(path)
+            i += 1
+        if added == "-" or removed == "-":
+            problems.append(f"binary patch for {paths[-1]}; fixes must be text diffs of Python files")
+    for ln in summ.stdout.splitlines():
+        t = ln.strip()
+        if t.startswith(("rename ", "copy ")):
+            problems.append(f"renames or copies a file ({t}); not allowed in a fix")
+        elif t.startswith("mode change"):
+            problems.append(f"changes a file mode ({t}); not allowed in a fix")
+        elif t.startswith(("create mode", "delete mode")) and not re.search(r"mode 100644 ", t):
+            problems.append(f"creates or deletes a file with an unusual mode ({t})")
+    return paths, problems
+
+
+def diff_header_problems(agent: str, patch: str, fps: list[FilePatch]) -> list[str]:
+    """Reject paths smuggled in through diff headers the hunk parser does not read (diff --git,
+    rename/copy, mode lines), and binary patches. Every path git would touch must pass the path policy."""
+    problems: list[str] = []
+    paths: set[str] = {fp.path for fp in fps}
+    lines = patch.splitlines()
+    for i, ln in enumerate(lines):
+        m = _GIT_HEADER_RE.match(ln)
+        if m:
+            paths |= {_strip_prefix(m.group(1)), _strip_prefix(m.group(2))}
+            continue
+        if ln.startswith("--- ") and i + 1 < len(lines) and lines[i + 1].startswith("+++ "):
+            for side in (ln[4:], lines[i + 1][4:]):
+                if side.strip() != "/dev/null":
+                    paths.add(_strip_prefix(side))
+            continue
+        e = _EXTENDED_RE.match(ln)
+        if e and e.group(1):
+            paths.add(_strip_prefix(e.group(3)))
+            problems.append(f"renames or copies a file ({ln.strip()[:120]}); not allowed in a fix")
+        elif e and e.group(4):
+            problems.append(f"changes a file mode ({ln.strip()[:120]}); not allowed in a fix")
+        elif e and e.group(6) and e.group(6) != "100644":
+            problems.append(f"creates or deletes a file with mode {e.group(6)}; not allowed in a fix")
+        if ln.startswith("GIT binary patch") or (ln.startswith("Binary files ") and ln.rstrip().endswith("differ")):
+            problems.append("binary patch; fixes must be text diffs of Python files")
+    git = _git_numstat(patch)
+    if git is not None:
+        gpaths, gprobs = git
+        paths |= set(gpaths)
+        problems += gprobs
+    for p in sorted(paths):
+        prob = code_path_problem(agent, p)
+        if prob:
+            problems.append(prob)
+    return list(dict.fromkeys(problems))
 
 
 def apply_patch(patch: str, root: Path) -> tuple[bool, str]:
@@ -505,6 +612,9 @@ def static_checks(proposal: dict, agent: str, literal_scanner: bool = True) -> t
         fps = parse_unified_diff(patch)
         if not fps:
             return ["code proposal's diff lists no files"], info
+        reasons += diff_header_problems(agent, patch, fps)
+        if reasons:
+            return reasons, info
         for fp in fps:
             prob = code_path_problem(agent, fp.path)
             if prob:
@@ -516,6 +626,10 @@ def static_checks(proposal: dict, agent: str, literal_scanner: bool = True) -> t
                 if PROTECTED_LINE_RE.search(line):
                     reasons.append(f"changes a platform check line in {fp.path}: {line.strip()[:80]!r} "
                                    "(fixes may not alter how runs are graded)")
+                    break
+                if GRADING_REF_RE.search(line):
+                    reasons.append(f"changes a line that refers to the grading harness in {fp.path}: "
+                                   f"{line.strip()[:80]!r} (fixes may not alter how runs are graded)")
                     break
             for start, end, name in _function_spans(base, PROTECTED_FUNCTIONS):
                 if any(start <= n <= end for n in fp.old_lines_touched):
@@ -606,32 +720,103 @@ def make_code_copy(patch: str, dest: Path, agent: str | None = None) -> Path:
     return root
 
 
+class GradingTampered(GateError):
+    """The candidate's code rebound or replaced the base tree's grading harness during its run."""
+
+
+GATE_DB_URL_ENV = "AGENTSDOC_GATE_DB_URL"
+# Never passed to the candidate subprocess: credentials it does not need to run evals.
+_SECRET_ENV_RE = re.compile(r"(_API_KEY|_TOKEN|_SECRET|_PASSWORD|_ACCESS_KEY|_CREDENTIALS)$|^(GITHUB_|GH_|AWS_)",
+                            re.IGNORECASE)
+_DROP_ENV = {"AGENTSDOC_INVESTIGATOR_DB_URL", GATE_DB_URL_ENV, "PYTHONSTARTUP", "PYTHONINSPECT",
+             "PYTEST_ADDOPTS", "PYTEST_PLUGINS"}
+
+
+def candidate_env(root: Path, base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """The scrubbed environment of the candidate-code subprocess (see the module docstring)."""
+    src = dict(os.environ if base_env is None else base_env)
+    env = {k: v for k, v in src.items() if k not in _DROP_ENV and not _SECRET_ENV_RE.search(k)}
+    # the patched copy first; then wherever this Agent's Doc is installed (for anything the copy lacks)
+    platform = str(Path(__file__).resolve().parents[2])
+    env["PYTHONPATH"] = os.pathsep.join([str(root), platform] + ([src["PYTHONPATH"]] if src.get("PYTHONPATH") else []))
+    env["AGENTSDOC_HOME"] = str(root)
+    # A restricted DB role for candidate runs, when the operator created one; else the gate's own URL.
+    env["AGENTSDOC_DB_URL"] = src.get(GATE_DB_URL_ENV) or settings().db_url
+    env["AGENTSDOC_CONFIG_DIR"] = str(settings().config_dir)
+    env["AGENTSDOC_BACKEND"] = settings().backend
+    env["AGENTSDOC_GATEWAY_URL"] = settings().gateway_url
+    return env
+
+
 def run_candidate_code(agent: str, version: str, case_ids: list[str], repeats: int, seed_base: str,
                        concurrency: int, patch: str, label: str, timeout_s: float = 3600) -> runner.EvalRun:
-    """Run the candidate's evals in a subprocess that imports the PATCHED code."""
+    """Run the candidate's evals in a subprocess that imports the PATCHED agent code, graded by
+    the BASE tree's grading harness, with a scrubbed environment."""
+    key_envs = [spec.get("key_env") for spec in ((llm_models_config().get("providers") or {}).values())
+                if isinstance(spec, dict) and spec.get("key_env")]
+    if settings().backend == "ollama" and settings().gateway_url == "embedded" and \
+            any(os.environ.get(k) for k in key_envs):
+        raise GateError("code proposals on a real backend need the gateway server, so the candidate's code never "
+                        "sees your API keys: run `agentsdoc gateway` and set AGENTSDOC_GATEWAY_URL=http://localhost:8787")
     with tempfile.TemporaryDirectory(prefix="agentsdoc-gate-code-") as td:
         root = make_code_copy(patch, Path(td), agent)
-        env = dict(os.environ)
-        # the patched copy first; then wherever this Agent’s Doc is installed (for anything the copy lacks)
-        platform = str(Path(__file__).resolve().parents[2])
-        env["PYTHONPATH"] = os.pathsep.join([str(root), platform] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
-        env["AGENTSDOC_HOME"] = str(root)
-        env["AGENTSDOC_DB_URL"] = settings().db_url
-        env["AGENTSDOC_CONFIG_DIR"] = str(settings().config_dir)
-        env["AGENTSDOC_BACKEND"] = settings().backend
-        env["AGENTSDOC_GATEWAY_URL"] = settings().gateway_url
+        env = candidate_env(root)
         job = {"agent": agent, "agent_module": agents.AGENTS.get(agent), "version": version, "case_ids": case_ids,
-               "repeats": repeats, "seed_base": seed_base, "concurrency": concurrency, "label": label}
+               "repeats": repeats, "seed_base": seed_base, "concurrency": concurrency, "label": label,
+               "base_root": str(repo_root())}
         p = subprocess.run([sys.executable, "-m", "agentsdoc.evals.gate", "--worker"], input=json.dumps(job),
                            cwd=root, env=env, capture_output=True, text=True, timeout=timeout_s)
         out_lines = [ln for ln in p.stdout.splitlines() if ln.startswith("{")]
+        res = json.loads(out_lines[-1]) if out_lines else {}
+        if res.get("tampered"):
+            raise GradingTampered(f"the candidate's code changed the grading harness at run time: {res['tampered']}")
         if p.returncode != 0 or not out_lines:
             raise GateError(f"candidate eval subprocess failed (exit {p.returncode}): "
                             f"{(p.stderr or p.stdout)[-1500:]}")
-        res = json.loads(out_lines[-1])
         if res.get("imported_from") and not str(res["imported_from"]).startswith(str(root)):
             raise GateError(f"candidate subprocess imported the agent from {res['imported_from']}, not the patched copy")
+        if res.get("grading_from") and not str(res["grading_from"]).startswith(str(Path(job["base_root"]).resolve())):
+            raise GateError(f"candidate subprocess graded with {res['grading_from']}, not the base tree's harness")
     return runner.load_eval_run(res["eval_run_id"])
+
+
+def _pin_grading(agent_module: str | None, base_root: str | None) -> tuple[Any, dict] | None:
+    """Load <agent package>.grading from the BASE tree into sys.modules before the (patched) agent is
+    imported, so the agent's `from <pkg>.grading import verify` binds the base harness.
+    Returns (module, {function name: code object}) for the post-run integrity check."""
+    import importlib
+    import importlib.util
+    if not agent_module or not base_root or "." not in agent_module:
+        return None
+    pkg = agent_module.rsplit(".", 1)[0]
+    path = Path(base_root).resolve().joinpath(*pkg.split("."), GRADING_MODULE + ".py")
+    if not path.is_file():
+        return None
+    parent = importlib.import_module(pkg)
+    name = f"{pkg}.{GRADING_MODULE}"
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    setattr(parent, GRADING_MODULE, mod)
+    codes = {k: v.__code__ for k, v in vars(mod).items() if callable(v) and hasattr(v, "__code__")
+             and getattr(v, "__module__", None) == name}
+    return mod, codes
+
+
+def _grading_tampered(pinned: tuple[Any, dict], agent_mod: Any) -> str | None:
+    mod, codes = pinned
+    name = mod.__name__
+    if sys.modules.get(name) is not mod:
+        return f"sys.modules[{name!r}] was replaced"
+    for fn, code in codes.items():
+        cur = getattr(mod, fn, None)
+        if getattr(cur, "__code__", None) is not code:
+            return f"{name}.{fn} was rebound"
+    for attr, val in vars(agent_mod).items():
+        if attr in codes and getattr(val, "__code__", None) is not codes[attr]:
+            return f"{agent_mod.__name__}.{attr} no longer is the grading harness's {attr}"
+    return None
 
 
 def _worker_main() -> None:
@@ -639,14 +824,26 @@ def _worker_main() -> None:
     job = json.loads(sys.stdin.read())
     if job.get("agent_module"):
         agents.AGENTS.setdefault(job["agent"], job["agent_module"])
+    pinned = _pin_grading(agents.AGENTS.get(job["agent"]), job.get("base_root"))
     mod = agents.get(job["agent"])
+    if pinned:
+        bad = _grading_tampered(pinned, mod)
+        if bad:
+            print(json.dumps({"tampered": bad}))
+            sys.exit(3)
     er = runner.run_suite(job["agent"], case_ids=job["case_ids"], version=job["version"], repeats=job["repeats"],
                           concurrency=job["concurrency"], seed_base=job["seed_base"], sync=False)
+    if pinned:
+        bad = _grading_tampered(pinned, mod)
+        if bad:
+            print(json.dumps({"tampered": bad, "eval_run_id": er.id}))
+            sys.exit(3)
     meta_key = runner.KV_RUN + er.id
     meta = runner._kv_get(meta_key) or {}
     meta["set_name"] = job.get("label") or meta.get("set_name")
     runner._kv_set(meta_key, meta)
-    print(json.dumps({"eval_run_id": er.id, "imported_from": getattr(mod, "__file__", None)}))
+    print(json.dumps({"eval_run_id": er.id, "imported_from": getattr(mod, "__file__", None),
+                      "grading_from": getattr(pinned[0], "__file__", None) if pinned else None}))
 
 
 def _subset(er: runner.EvalRun, ids: list[str], label: str) -> runner.EvalRun:
@@ -844,7 +1041,12 @@ def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: in
     say(f"candidate ({prop['type']}): {len(all_ids)} cases x {reps} repeats")
     label = f"gate-candidate:{pid[:8]}"
     if prop["type"] == "code":
-        cand = run_candidate_code(agent, cand_v, all_ids, reps, seed, concurrency, patch or "", label)
+        try:
+            cand = run_candidate_code(agent, cand_v, all_ids, reps, seed, concurrency, patch or "", label)
+        except GradingTampered as e:
+            reasons = [str(e)]
+            record(pid, "fail", reasons, scores)
+            return GateResult(pid, "fail", reasons, scores)
     else:
         cand = runner.run_suite(agent, case_ids=all_ids, version=cand_v, repeats=reps, concurrency=concurrency,
                                 seed_base=seed, sync=False)

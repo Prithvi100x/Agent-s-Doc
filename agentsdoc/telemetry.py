@@ -2,7 +2,7 @@
 
 Spans follow the OpenTelemetry GenAI semantic conventions (still "Development"
 status, so the version is pinned below): invoke_agent for a run, execute_tool for a
-tool call, chat for a model call. The conventions define no cost attribute, so Agent’s Doc
+tool call, chat for a model call. The conventions define no cost attribute, so Agent's Doc
 adds its own: agentsdoc.cost.usd.
 """
 from __future__ import annotations

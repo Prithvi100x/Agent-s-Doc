@@ -1,4 +1,4 @@
-# Agent’s Doc local stack: Postgres, OpenTelemetry Collector, Grafana Tempo, Prometheus, Grafana.
+# Agent's Doc local stack: Postgres, OpenTelemetry Collector, Grafana Tempo, Prometheus, Grafana.
 #
 #   agentsdoc up            # or: docker compose -f deploy/docker-compose.yml up -d
 #   agentsdoc down          # add --volumes to delete all data
@@ -6,7 +6,7 @@
 # What is NOT in here, on purpose:
 #   * Ollama runs natively on the Mac. Docker on macOS cannot use the Apple GPU, so a model
 #     inside a container would run on the CPU only and be several times slower.
-#   * The Agent’s Doc gateway (`agentsdoc gateway`) also runs on the host, next to Ollama, so model calls
+#   * The Agent's Doc gateway (`agentsdoc gateway`) also runs on the host, next to Ollama, so model calls
 #     never cross the Docker VM boundary. Prometheus reaches it at host.docker.internal:8787.
 #
 # Memory: every service has a mem_limit; the total is about 2.4 GB, inside the plan's
@@ -40,7 +40,7 @@ services:
       - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
     ports:
       - "127.0.0.1:4317:4317"     # OTLP gRPC
-      - "127.0.0.1:4318:4318"     # OTLP HTTP (the Agent’s Doc SDK default)
+      - "127.0.0.1:4318:4318"     # OTLP HTTP (the Agent's Doc SDK default)
       - "127.0.0.1:13133:13133"   # health check
     depends_on:
       - tempo

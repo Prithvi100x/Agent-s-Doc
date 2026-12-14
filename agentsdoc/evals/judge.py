@@ -18,6 +18,8 @@ import json
 import re
 from dataclasses import asdict, dataclass
 
+from agentsdoc.llm.text import strip_think
+
 PASS_THRESHOLD = 4   # a judge score >= 4 counts as a pass
 
 JUDGE_SYSTEM = """You are a strict, impartial evaluator of an AI agent's output.
@@ -130,7 +132,7 @@ def judge(output: str, rubric: str, case: dict | None = None, *, seed: str | Non
             except Exception as e:  # noqa: BLE001 - model unavailable, timeout, HTTP error
                 run.check("judge_replied", False, f"{type(e).__name__}: {e}")
                 return JudgeResult(None, f"judge unavailable: {type(e).__name__}: {e}"[:300], None, run.id)
-            content = resp.choices[0].message.content if resp.choices else None
+            content = strip_think(resp.choices[0].message.content) if resp.choices else None
             score, reason = parse_score(content)
             run.set_output(json.dumps({"score": score, "reason": reason}))
             run.check("judge_parsed", score is not None, reason)

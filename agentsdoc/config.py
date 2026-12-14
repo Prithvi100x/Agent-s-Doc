@@ -1,4 +1,4 @@
-"""Settings for Agent’s Doc, read from environment variables (and an optional .env file).
+"""Settings for Agent's Doc, read from environment variables (and an optional .env file).
 
 Everything has a default that works on a laptop with `agentsdoc up` running.
 """

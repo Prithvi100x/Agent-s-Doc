@@ -1,4 +1,4 @@
-# Prometheus: scrapes the Agent’s Doc gateway (runs on the HOST, not in Docker, because Ollama
+# Prometheus: scrapes the Agent's Doc gateway (runs on the HOST, not in Docker, because Ollama
 # runs natively on the Mac and the gateway sits next to it) and the collector's own metrics.
 global:
   scrape_interval: 15s

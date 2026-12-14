@@ -19,6 +19,7 @@ from agentsdoc import db
 from agentsdoc.db import schema
 from agentsdoc.investigator import prompt
 from agentsdoc.investigator.schema import validate
+from agentsdoc.llm.text import strip_think
 
 INVESTIGATOR_BUDGET_USD = 0.50   # one investigation; real models with long evidence cost a few cents
 ROLE_ENV = "AGENTSDOC_PROCESS_ROLE"
@@ -30,7 +31,7 @@ def _ask(run: Any, messages: list[dict]) -> tuple[str | None, str | None]:
         resp = client.chat.completions.create(model="investigator", messages=messages, temperature=0.2)
     except Exception as e:  # noqa: BLE001 - model down, timeout, budget
         return None, f"{type(e).__name__}: {e}"[:500]
-    content = resp.choices[0].message.content if resp.choices else None
+    content = strip_think(resp.choices[0].message.content) if resp.choices else None
     return content, None
 
 

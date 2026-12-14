@@ -1,7 +1,7 @@
 """Load the Fixit task bank (taskbank/fixit/tasks/*/task.json) as task dicts.
 
 The format is the one documented in agentsdoc/agents.py. The task repo path is stored
-relative to the Agent’s Doc repo root so task dicts stay portable between machines.
+relative to the Agent's Doc repo root so task dicts stay portable between machines.
 """
 from __future__ import annotations
 

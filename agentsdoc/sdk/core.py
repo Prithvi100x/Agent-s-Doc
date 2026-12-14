@@ -1,4 +1,4 @@
-"""The Agent’s Doc SDK: agentsdoc.run(...), @agentsdoc.tool, prompts from versioned config, and an
+"""The Agent's Doc SDK: agentsdoc.run(...), @agentsdoc.tool, prompts from versioned config, and an
 OpenAI client pointed at the gateway.
 
     import agentsdoc
@@ -7,7 +7,7 @@ OpenAI client pointed at the gateway.
     def run_tests(path: str) -> str: ...
 
     with agentsdoc.run(agent="fixit", task_type="bugfix") as run:
-        client = run.client()            # OpenAI client -> Agent’s Doc gateway
+        client = run.client()            # OpenAI client -> Agent's Doc gateway
         system = run.prompt("fixit/system")
         ...
         run.check("tests_pass", passed)
@@ -143,7 +143,7 @@ class Run:
         return httpx.Client(timeout=httpx.Timeout(300.0, connect=5.0), event_hooks=self._hooks())
 
     def client(self):
-        """An OpenAI client that sends every call through the Agent’s Doc gateway for this run."""
+        """An OpenAI client that sends every call through the Agent's Doc gateway for this run."""
         import openai
         return openai.OpenAI(base_url=gateway_base_url(), api_key=os.environ.get("AGENTSDOC_API_KEY", "agentsdoc"),
                              default_headers=self.headers(), http_client=self.http_client(), max_retries=0)

@@ -25,7 +25,7 @@ What a resume guarantees
     finished tool calls are not repeated and finished model calls are not paid for twice.
   * The step in flight at the moment of the crash (started, not checkpointed) runs again:
     DBOS steps are at-least-once. Tools should be idempotent or safe to repeat.
-  * ``durable.run`` keeps the SAME Agent’s Doc run id: the id (and the config version/arm) are
+  * ``durable.run`` keeps the SAME Agent's Doc run id: the id (and the config version/arm) are
     chosen in the workflow's first step, and on resume the existing ``runs`` row is
     continued (``agentsdoc.run(resume=True)``), not duplicated. ``durable_runs`` links the
     workflow to the run and counts resumes and replayed steps; the run's span carries
@@ -34,7 +34,7 @@ What a resume guarantees
     are saved with every step and restored on replay.
 
 Where the checkpoints live
-  * Postgres (production): the Agent’s Doc database itself (AGENTSDOC_DB_URL), in DBOS's own schema
+  * Postgres (production): the Agent's Doc database itself (AGENTSDOC_DB_URL), in DBOS's own schema
     ``dbos`` -- no extra service.
   * SQLite (tests, no-Docker mode): a sibling file ``<agentsdoc db>.dbos.sqlite`` (DBOS 3.x
     supports SQLite system databases). Override either with AGENTSDOC_DURABLE_DB_URL.
@@ -109,7 +109,7 @@ def _dbos():
 
 # --------------------------------------------------------------------------- configuration
 def system_db_url() -> str:
-    """The DBOS system database: the Agent’s Doc Postgres DB (schema "dbos"), or a SQLite sibling file."""
+    """The DBOS system database: the Agent's Doc Postgres DB (schema "dbos"), or a SQLite sibling file."""
     env = os.environ.get("AGENTSDOC_DURABLE_DB_URL")
     if env:
         return env
@@ -153,7 +153,7 @@ def launch(*, modules: list[str] | None = None) -> None:
         if _launched_url is not None:
             shutdown()
         _import_workflows(modules)
-        db.engine()  # creates the Agent’s Doc tables (and the SQLite directory) first
+        db.engine()  # creates the Agent's Doc tables (and the SQLite directory) first
         if url.startswith("sqlite") and make_url(url).database:
             Path(make_url(url).database).parent.mkdir(parents=True, exist_ok=True)
         logging.getLogger("dbos").setLevel(logging.WARNING)
@@ -409,7 +409,7 @@ def resume(workflow_id: str | None = None) -> dict[str, Any]:
 
 
 def list_workflows(status: list[str] | None = None, limit: int = 50) -> list[dict[str, Any]]:
-    """Workflows in the system database, newest first, joined with their Agent’s Doc run.
+    """Workflows in the system database, newest first, joined with their Agent's Doc run.
 
     Uses a DBOSClient, so listing never launches DBOS (launching would start recovery).
     """

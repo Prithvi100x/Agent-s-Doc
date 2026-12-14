@@ -1,4 +1,4 @@
--- Privilege separation for the Agent’s Doc investigator (Postgres).
+-- Privilege separation for the Agent's Doc investigator (Postgres).
 --
 -- The investigator may READ everything, but may WRITE only:
 --   * fix_proposals: new rows with status 'proposed' and no gate verdict / approval fields,
@@ -8,7 +8,7 @@
 -- approvals, releases, active_versions, config_versions, incidents, chaos_events, ... :
 -- those tables get SELECT only. Enforced by the database, not by asking nicely.
 --
--- Apply AFTER Agent’s Doc has created its tables (first use of the database), as the table owner:
+-- Apply AFTER Agent's Doc has created its tables (first use of the database), as the table owner:
 --     agentsdoc db-roles --password '<secret>'
 -- or: psql "$AGENTSDOC_DB_URL_PSQL" -v investigator_password="'<secret>'" -f deploy/postgres/roles.sql
 -- Idempotent: safe to run again after upgrades (new tables become readable, never writable).

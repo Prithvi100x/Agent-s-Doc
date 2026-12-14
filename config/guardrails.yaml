@@ -12,7 +12,7 @@ budgets:
 daily_budget:
   count_sources: [real, traffic]
   count_sim: false               # sim-model calls carry list-price-equivalent costs; they are not spend
-  count_unattributed: true       # gateway calls with no Agent’s Doc run (outside agents) count as real
+  count_unattributed: true       # gateway calls with no Agent's Doc run (outside agents) count as real
   window: rolling_24h            # rolling_24h | utc_day
   per_agent_usd: {}              # optional caps per agent, e.g. {helpdesk: 1.00}
 # Which tools each agent may call. A tool registered with risk="high" must be on the agent's

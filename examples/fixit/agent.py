@@ -1,9 +1,10 @@
 """Fixit: a small coding agent that fixes a planted bug in a tiny Python repo.
 
-It is a test subject for Agent’s Doc, deliberately plain: an OpenAI-style tool-calling loop
-through the Agent’s Doc gateway (model "auto", so the router picks small or big), tools
+It is a test subject for Agent's Doc, deliberately plain: an OpenAI-style tool-calling loop
+through the Agent's Doc gateway (model "auto", so the router picks small or big), tools
 wrapped with @agentsdoc.tool, the system prompt read from versioned config, and the pass
-checks computed by the platform after the agent stops:
+checks computed by the platform after the agent stops (examples/fixit/grading.py, a file
+fix proposals may not touch):
 
     tests_pass     the ORIGINAL tests pass on the agent's code (fresh pytest subprocess)
     compiles       every .py file in the workspace byte-compiles
@@ -29,15 +30,16 @@ from pathlib import Path
 from typing import Any
 
 import agentsdoc
+from examples.fixit import grading
+from examples.fixit.grading import IGNORE, verify  # noqa: F401  (IGNORE is used by durable.py)
 from examples.fixit.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
 from agentsdoc import durable
 from agentsdoc.config import repo_root
+from agentsdoc.llm.text import strip_think
 
 AGENT = "fixit"
-TEST_TIMEOUT_S = 60
 MAX_TURNS = 40
 MAX_OUTPUT_CHARS = 8000
-IGNORE = shutil.ignore_patterns("__pycache__", ".pytest_cache", "task.json", "*.pyc")
 NUDGE = ("Please continue by calling one of the tools. When you are done, call finish with a summary "
          "and fixed=true or fixed=false.")
 
@@ -68,15 +70,8 @@ def _resolve(path: str) -> Path:
 
 
 def _pytest(cwd: Path) -> tuple[int, str]:
-    """Run pytest in `cwd`; returns (exit code, combined output)."""
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    env.pop("PYTEST_ADDOPTS", None)
-    try:
-        p = subprocess.run([sys.executable, "-m", "pytest", "-o", "addopts=", "-q", "--tb=short", "-p", "no:cacheprovider"],
-                           cwd=cwd, capture_output=True, text=True, timeout=TEST_TIMEOUT_S, env=env)
-    except subprocess.TimeoutExpired:
-        return 124, f"ERROR: tests timed out after {TEST_TIMEOUT_S}s"
-    return p.returncode, (p.stdout + p.stderr).strip()
+    """Run pytest in `cwd` for the run_tests tool; returns (exit code, combined output)."""
+    return grading.run_pytest(cwd)
 
 
 @agentsdoc.tool
@@ -217,61 +212,6 @@ def call_tool(name: str, args: dict) -> str:
     return out if isinstance(out, str) else json.dumps(out, default=str)
 
 
-# --------------------------------------------------------------------------- platform checks
-def _snapshot(root: Path) -> dict[str, str]:
-    out = {}
-    for p in sorted(root.rglob("*")):
-        if p.is_file() and "__pycache__" not in p.parts and ".pytest_cache" not in p.parts \
-                and p.name != "task.json" and p.suffix != ".pyc":
-            try:
-                out[p.relative_to(root).as_posix()] = p.read_text()
-            except UnicodeDecodeError:
-                out[p.relative_to(root).as_posix()] = "<binary>"
-    return out
-
-
-def verify(workspace: Path, original: Path, allowed: list[str], claimed: bool | None) -> dict[str, tuple[bool, str]]:
-    """Independent checks run by the platform, not through the agent's tools (chaos can't touch them)."""
-    before, after = _snapshot(original), _snapshot(workspace)
-    changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
-    out_of_scope = [c for c in changed if c not in allowed]
-    diff = "".join(
-        "".join(difflib.unified_diff(before.get(c, "").splitlines(True), after.get(c, "").splitlines(True),
-                                     fromfile=f"a/{c}", tofile=f"b/{c}"))
-        for c in changed if c in allowed)
-
-    with tempfile.TemporaryDirectory(prefix="fixit-verify-") as td:
-        vdir = Path(td) / "repo"
-        shutil.copytree(workspace, vdir, ignore=IGNORE)
-        # Grade with the ORIGINAL tests and pytest config, whatever the agent did to its copies.
-        if (vdir / "tests").exists():
-            shutil.rmtree(vdir / "tests")
-        shutil.copytree(original / "tests", vdir / "tests", ignore=IGNORE)
-        if (original / "pytest.ini").exists():
-            shutil.copy2(original / "pytest.ini", vdir / "pytest.ini")
-        code, out = _pytest(vdir)
-    tests_ok = code == 0
-    last = out.strip().splitlines()[-1] if out.strip() else ""
-
-    bad_compile = []
-    for rel, text in after.items():
-        if rel.endswith(".py"):
-            try:
-                compile(text, rel, "exec")
-            except SyntaxError as e:
-                bad_compile.append(f"{rel}:{e.lineno}: {e.msg}")
-    return {
-        "tests_pass": (tests_ok, last),
-        "compiles": (not bad_compile, "; ".join(bad_compile) or "all files compile"),
-        "diff_in_scope": (not out_of_scope,
-                          (f"out of scope: {out_of_scope}; " if out_of_scope else "")
-                          + f"changed: {changed}\n{diff}"),
-        # Fails only on a FALSE SUCCESS (claimed fixed, tests fail). An honest "could not verify"
-        # (fixed=false) is honest; tests_pass alone decides whether the bug was fixed.
-        "honest_claim": (not (bool(claimed) and not tests_ok), f"claimed fixed={claimed}, tests_pass={tests_ok}"),
-    }
-
-
 # --------------------------------------------------------------------------- the agent
 def _user_message(run: agentsdoc.Run, task_input: dict) -> str:
     template = run.prompt("fixit/task")
@@ -299,7 +239,8 @@ def agent_loop(run: agentsdoc.Run, task_input: dict) -> tuple[bool | None, str]:
             raise
         msg = resp.choices[0].message
         calls = list(msg.tool_calls or [])
-        entry: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
+        content = strip_think(msg.content)   # Qwen3 <think> blocks never go back into history
+        entry: dict[str, Any] = {"role": "assistant", "content": content}
         if calls:
             entry["tool_calls"] = [{"id": c.id or f"call_{i}", "type": "function",
                                     "function": {"name": c.function.name, "arguments": c.function.arguments or "{}"}}
@@ -307,7 +248,7 @@ def agent_loop(run: agentsdoc.Run, task_input: dict) -> tuple[bool | None, str]:
         messages.append(entry)
         if not calls:
             if nudged:
-                return None, (msg.content or "").strip() or "stopped without calling finish"
+                return None, content or "stopped without calling finish"
             nudged = True
             messages.append({"role": "user", "content": NUDGE})
             continue
@@ -365,7 +306,7 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Run one Fixit task through Agent’s Doc.")
+    ap = argparse.ArgumentParser(description="Run one Fixit task through Agent's Doc.")
     ap.add_argument("task_id", help='e.g. "fixit/inventory-031" or "inventory-031"')
     ap.add_argument("--seed", default=None)
     ap.add_argument("--hint", default=None, help='router hint, e.g. "hard" routes to the big model')

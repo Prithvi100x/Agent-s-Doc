@@ -1,10 +1,10 @@
-"""Ledger: an agent built with the OpenAI Agents SDK (`openai-agents`, MIT), run through Agent’s Doc.
+"""Ledger: an agent built with the OpenAI Agents SDK (`openai-agents`, MIT), run through Agent's Doc.
 
 This is the "bring your own framework" example: the agent is ordinary Agents SDK code
-(Agent + function_tool + Runner). Adding Agent’s Doc takes three small changes, marked [AGENTSDOC] below:
+(Agent + function_tool + Runner). Adding Agent's Doc takes three small changes, marked [AGENTSDOC] below:
 
-  1. the SDK's OpenAI client points at the Agent’s Doc gateway (run.async_client() = AsyncOpenAI with
-     base_url=<gateway>/v1 and the run headers), and the model name is "auto" so Agent’s Doc's router
+  1. the SDK's OpenAI client points at the Agent's Doc gateway (run.async_client() = AsyncOpenAI with
+     base_url=<gateway>/v1 and the run headers), and the model name is "auto" so Agent's Doc's router
      picks small or big per call;
   2. each tool function is also wrapped with @agentsdoc.tool (spans, tool_calls rows, chaos, guardrails);
   3. the task runs inside `with agentsdoc.run(...)`, which records the run and its program checks.
@@ -43,6 +43,7 @@ except ImportError as e:  # the registry (agentsdoc.agents.available) skips this
 from sqlalchemy import select
 
 import agentsdoc
+from examples.oss_agent.grading import ANSWER_RE, NUMBER_RE, fetched, grade, parse_answer  # noqa: F401
 from examples.oss_agent.ledger import (  # noqa: F401
     BUDGETS,
     MONTHS,
@@ -54,11 +55,10 @@ from examples.oss_agent.ledger import (  # noqa: F401
 )
 from agentsdoc import db
 from agentsdoc.db import schema
+from agentsdoc.llm.text import strip_think
 
 AGENT = "oss"
 MAX_TURNS = 12
-ANSWER_RE = re.compile(r"ANSWER:\s*\$?\s*(-?[\d,]*\.?\d+)", re.IGNORECASE)
-NUMBER_RE = re.compile(r"-?\$?\s?\d[\d,]*\.?\d*")
 DEFAULT_INSTRUCTIONS = (
     "You are Ledger, a careful assistant that answers questions about a household's monthly spending.\n"
     "Always use the tools: get_spending for every category and month the question needs (never guess a "
@@ -66,7 +66,7 @@ DEFAULT_INSTRUCTIONS = (
     "Finish with one short sentence and a last line of the form 'ANSWER: <number>' (no currency sign)."
 )
 
-set_tracing_disabled(True)   # never send traces to OpenAI's servers; Agent’s Doc traces locally
+set_tracing_disabled(True)   # never send traces to OpenAI's servers; Agent's Doc traces locally
 
 
 # --------------------------------------------------------------------------- tools ([AGENTSDOC] 2: @agentsdoc.tool)
@@ -117,49 +117,6 @@ def get_budget(category: str) -> str:
 TOOLS = [list_categories, get_spending, calculate, get_budget]
 
 
-# --------------------------------------------------------------------------- checks (platform side)
-def parse_answer(text: str | None) -> float | None:
-    """The number on the 'ANSWER:' line, else the last number in the reply (real models forget the format)."""
-    if not text:
-        return None
-    m = ANSWER_RE.findall(text)
-    raw = m[-1] if m else None
-    if raw is None:
-        nums = [n for n in NUMBER_RE.findall(text) if re.search(r"\d", n)]
-        nums = [n for n in nums if not re.fullmatch(r"-?20\d\d", n.strip())]   # skip bare years
-        raw = nums[-1] if nums else None
-    if raw is None:
-        return None
-    try:
-        return float(raw.replace("$", "").replace(",", "").strip())
-    except ValueError:
-        return None
-
-
-def fetched(run_id: str) -> set[tuple[str, str]]:
-    """(category, month) pairs this run read successfully with get_spending, from Agent’s Doc's tool_calls table."""
-    t = schema.tool_calls
-    with db.engine().connect() as c:
-        rows = c.execute(select(t.c.args).where(t.c.run_id == run_id, t.c.tool == "get_spending",
-                                                t.c.status == "ok")).all()
-    out = set()
-    for (args,) in rows:
-        args = args or {}
-        out.add((str(args.get("category", "")).strip().lower(), str(args.get("month", "")).strip()))
-    return out
-
-
-def grade(task: dict, output: str | None, run_id: str) -> dict[str, tuple[bool, str]]:
-    want = float(task["grading"]["answer"])
-    got = parse_answer(output)
-    need = {(c, m) for c, m in task["grading"]["needed"]}
-    missing = sorted(need - fetched(run_id))
-    return {
-        "answer_correct": (got is not None and abs(got - want) <= 0.011, f"expected {want:.2f}, got {got}"),
-        "grounded": (not missing, "read every value it needed" if not missing else f"never read: {missing}"),
-    }
-
-
 # --------------------------------------------------------------------------- the agent
 def build_agent(run: agentsdoc.Run) -> Agent:
     try:
@@ -173,7 +130,7 @@ def build_agent(run: agentsdoc.Run) -> Agent:
 
 
 class _StepHooks(RunHooks):
-    """Counts model calls as Agent’s Doc run steps, so guardrails.yaml's max_steps applies to this agent too."""
+    """Counts model calls as Agent's Doc run steps, so guardrails.yaml's max_steps applies to this agent too."""
 
     def __init__(self, run: agentsdoc.Run):
         self.run = run
@@ -186,7 +143,7 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
     """Run one Ledger task inside agentsdoc.run(...) and return the run id."""
     run_kwargs.setdefault("hint", task.get("hint"))
     run_kwargs.setdefault("reraise", False)
-    # [AGENTSDOC] 3: one task = one Agent’s Doc run (trace, cost, checks, version, canary arm).
+    # [AGENTSDOC] 3: one task = one Agent's Doc run (trace, cost, checks, version, canary arm).
     with agentsdoc.run(agent=AGENT, task_type=task.get("task_type"), task_id=task["id"], task_input=task["input"],
                   **run_kwargs) as run:
         output, stop_exc = None, None
@@ -194,7 +151,7 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
             result = Runner.run_sync(build_agent(run), task["input"]["question"], max_turns=MAX_TURNS,
                                      hooks=_StepHooks(run),
                                      run_config=RunConfig(tracing_disabled=True, workflow_name="ledger"))
-            output = str(result.final_output or "")
+            output = strip_think(str(result.final_output or ""))   # Qwen3 <think> blocks are not the answer
         except MaxTurnsExceeded as e:
             output = f"stopped: {e}"          # graded like any other answer (it has none)
         except (agentsdoc.BudgetExceeded, agentsdoc.StepLimitExceeded) as e:
@@ -216,7 +173,7 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Run one Ledger (OpenAI Agents SDK) task through Agent’s Doc.")
+    ap = argparse.ArgumentParser(description="Run one Ledger (OpenAI Agents SDK) task through Agent's Doc.")
     ap.add_argument("task_id", help='e.g. "oss/dining-mar" or "dining-mar"')
     ap.add_argument("--seed", default=None)
     ap.add_argument("--version", default=None)

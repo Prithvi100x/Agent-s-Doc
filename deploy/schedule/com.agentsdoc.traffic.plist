@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Nightly synthetic traffic for Agent’s Doc (macOS launchd agent).
-  Template: replace __AGENTSDOC_HOME__ with the absolute path of your Agent’s Doc checkout, then
+  Nightly synthetic traffic for Agent's Doc (macOS launchd agent).
+  Template: replace __AGENTSDOC_HOME__ with the absolute path of your Agent's Doc checkout, then
     cp deploy/schedule/com.agentsdoc.traffic.plist ~/Library/LaunchAgents/
     launchctl load ~/Library/LaunchAgents/com.agentsdoc.traffic.plist
   Starts at 02:00 and runs a batch of 12 tasks every 10 minutes for 5 hours,

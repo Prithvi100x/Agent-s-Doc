@@ -1,4 +1,4 @@
-"""Self-contained asyncio + httpx load generator for the Agent’s Doc gateway (no extra dependencies).
+"""Self-contained asyncio + httpx load generator for the Agent's Doc gateway (no extra dependencies).
 
     python -m loadtest.loadgen corpus --n 1000                      # record real agent requests
     python -m loadtest.loadgen bench  --url http://127.0.0.1:8790 -c 8 --n 1000
@@ -7,7 +7,7 @@
 
 Why not Locust or k6: Locust pulls in ~25 packages (gevent, Flask, pyzmq) and monkey-patches the
 interpreter; k6 is a separate Go binary and would need the corpus re-encoded for JS. This file
-uses only httpx (already an Agent’s Doc dependency), records every request's latency exactly, and runs in
+uses only httpx (already an Agent's Doc dependency), records every request's latency exactly, and runs in
 the same venv. loadtest/locustfile.py replays the same corpus for people who prefer Locust.
 
 The corpus is ~1,000 chat requests captured from real agent runs (Fixit, Helpdesk and the

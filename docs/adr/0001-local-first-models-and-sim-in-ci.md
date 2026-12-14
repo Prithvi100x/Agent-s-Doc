@@ -15,7 +15,9 @@ and the CI eval gate need to be fast and reproducible.
   **ends in a local Ollama model**. Free APIs (Groq, Cerebras, Gemini, GitHub Models, OpenRouter) are optional
   entries before it, used only when their key is set.
 * Tests and the CI eval gate use `AGENTSDOC_BACKEND=sim`: a deterministic test double (`agentsdoc/llm/sim.py`) with
-  per-agent policies and fixed tier skills, seeded per run.
+  per-agent policies and fixed tier skills, seeded per run. The `sim/*` chain entries are used only with that
+  backend; with `ollama` or `local` they are dropped, so the sim is never a silent fallback for a real model (no
+  reachable real model means HTTP 503 and a `agentsdoc doctor` FAIL that says what to fix).
 * Every number produced with the sim says "sim" wherever it appears.
 
 ## Consequences

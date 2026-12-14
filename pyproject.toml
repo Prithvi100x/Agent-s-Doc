@@ -1,7 +1,7 @@
 [project]
 name = "agentsdoc"
 version = "0.1.0"
-description = "Agent’s Doc makes LLM agents fix their own failures, safely, with proof."
+description = "Agent's Doc makes LLM agents fix their own failures, safely, with proof."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

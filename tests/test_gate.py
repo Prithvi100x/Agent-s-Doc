@@ -332,3 +332,75 @@ def test_investigator_isolated_subprocess(fake_repo, monkeypatch, agentsdoc_env)
     for h in holdout:
         assert h["source_run_id"] not in blob
     assert "chaos" not in json.dumps(ev["traces"])
+
+
+def test_diff_headers_cannot_smuggle_paths(fake_repo):
+    base = versioning.active_version("fakeloop")
+    src = (fake_repo / "fakeloop" / "agent.py").read_text()
+
+    def reasons_for(patch: str) -> list[str]:
+        return gate.static_checks({"id": "x", "type": "code", "diff": patch, "base_version": base}, "fakeloop")[0]
+
+    rename = ("diff --git a/fakeloop/agent.py b/agentsdoc/evals/gate.py\nsimilarity index 100%\n"
+              "rename from fakeloop/agent.py\nrename to agentsdoc/evals/gate.py\n"
+              "--- a/fakeloop/agent.py\n+++ b/fakeloop/agent.py\n@@ -1,1 +1,1 @@\n-x\n+y\n")
+    r = reasons_for(rename)
+    assert any("renames or copies" in x for x in r) and any("the eval suite and the gate" in x for x in r), r
+    mode = ("diff --git a/fakeloop/agent.py b/fakeloop/agent.py\nold mode 100644\nnew mode 100755\n"
+            + make_diff("fakeloop/agent.py", src, src + "\n# x\n"))
+    assert any("file mode" in x for x in reasons_for(mode))
+    binary = ("diff --git a/fakeloop/blob.py b/fakeloop/blob.py\nnew file mode 100644\nindex 0000000..1111111\n"
+              "GIT binary patch\nliteral 3\nKcmZ?wWMBXT00031\n\nliteral 0\nHcmV?d00001\n\n"
+              + make_diff("fakeloop/agent.py", src, src + "\n# x\n"))
+    assert any("binary patch" in x for x in reasons_for(binary))
+    hidden = "diff --git a/tests/test_x.py b/tests/test_x.py\n" + make_diff("fakeloop/agent.py", src, src + "\n# x\n")
+    assert any("the test suite" in x for x in reasons_for(hidden))
+    assert reasons_for(make_diff("fakeloop/agent.py", src, src + "\n# harmless comment\n")) == []
+
+
+def test_grading_harness_is_protected_and_loaded_from_base(fake_repo, tmp_path):
+    (fake_repo / "fakeloop" / "grading.py").write_text("def verify(x):\n    return {'ok': (x > 0, '')}\n")
+    base = versioning.active_version("fakeloop")
+    src = (fake_repo / "fakeloop" / "agent.py").read_text()
+
+    def reasons_for(patch: str) -> list[str]:
+        return gate.static_checks({"id": "x", "type": "code", "diff": patch, "base_version": base}, "fakeloop")[0]
+
+    harness = (fake_repo / "fakeloop" / "grading.py").read_text()
+    assert any("protected path fakeloop/grading.py" in x
+               for x in reasons_for(make_diff("fakeloop/grading.py", harness, harness + "# x\n")))
+    rebind = src + "\nfrom fakeloop import grading\ngrading.verify = lambda x: {'ok': (True, '')}\n"
+    assert any("grading harness" in x for x in reasons_for(make_diff("fakeloop/agent.py", src, rebind)))
+
+    # the worker loads the harness from the BASE tree, even when the copy on sys.path differs
+    copy = tmp_path / "copy"
+    (copy / "fakeloop").mkdir(parents=True)
+    (copy / "fakeloop" / "__init__.py").write_text("")
+    (copy / "fakeloop" / "grading.py").write_text("def verify(x):\n    return {'ok': (True, 'patched')}\n")
+    sys.modules.pop("fakeloop.grading", None)
+    pinned = gate._pin_grading("fakeloop.agent", str(fake_repo))
+    try:
+        mod, _codes = pinned
+        assert Path(mod.__file__).resolve() == (fake_repo / "fakeloop" / "grading.py").resolve()
+        assert mod.verify(-1)["ok"][0] is False
+        fake_agent = type(sys)("fakeloop.agent_under_test")
+        fake_agent.verify = mod.verify
+        assert gate._grading_tampered(pinned, fake_agent) is None
+        mod.verify = lambda x: {"ok": (True, "")}
+        assert "was rebound" in gate._grading_tampered(pinned, fake_agent)
+    finally:
+        sys.modules.pop("fakeloop.grading", None)
+
+
+def test_candidate_env_is_scrubbed(tmp_path):
+    env = gate.candidate_env(tmp_path, {
+        "GROQ_API_KEY": "k", "GITHUB_MODELS_TOKEN": "t", "GITHUB_TOKEN": "t", "AWS_SECRET_ACCESS_KEY": "s",
+        "AGENTSDOC_INVESTIGATOR_DB_URL": "postgresql://inv", "AGENTSDOC_GATE_DB_URL": "postgresql://gate",
+        "AGENTSDOC_BACKEND": "ollama", "PATH": "/usr/bin", "AGENTSDOC_SIM_DELAY": "0"})
+    for k in ("GROQ_API_KEY", "GITHUB_MODELS_TOKEN", "GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY",
+              "AGENTSDOC_INVESTIGATOR_DB_URL", "AGENTSDOC_GATE_DB_URL"):
+        assert k not in env, k
+    assert env["AGENTSDOC_DB_URL"] == "postgresql://gate"
+    assert env["AGENTSDOC_BACKEND"] == "sim"          # the gate's own backend, not the inherited one
+    assert env["PATH"] == "/usr/bin" and env["AGENTSDOC_HOME"] == str(tmp_path)
+    assert gate.candidate_env(tmp_path, {})["AGENTSDOC_DB_URL"].startswith("sqlite")

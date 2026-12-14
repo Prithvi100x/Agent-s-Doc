@@ -4,7 +4,7 @@ It answers /v1/chat/completions with the sim model (the generic policy, cheap) a
 nothing else: no routing, no DB, no metrics, no tracing. Two uses in the load test:
 
 * "direct" baseline: the same request corpus sent straight here, over the same HTTP stack and
-  the same single uvicorn worker as the gateway, so (gateway - direct) is what Agent’s Doc adds.
+  the same single uvicorn worker as the gateway, so (gateway - direct) is what Agent's Doc adds.
 * upstream "model provider" with realistic latency: MOCK_LATENCY_S=0.3 makes every answer
   take 300 ms, served concurrently (asyncio.sleep) like a hosted API or a busy Ollama. The
   gateway is pointed at it with AGENTSDOC_BACKEND=local and OLLAMA_URL=http://127.0.0.1:<port>/v1.

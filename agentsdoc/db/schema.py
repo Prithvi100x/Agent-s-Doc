@@ -240,7 +240,7 @@ settings_kv = Table(
     Column("value", JSON, nullable=False),
 )
 
-# Durable runs (agentsdoc.durable): links a DBOS workflow to the Agent’s Doc run it executes.
+# Durable runs (agentsdoc.durable): links a DBOS workflow to the Agent's Doc run it executes.
 # The workflow's checkpoints live in DBOS's own tables (schema "dbos" on Postgres).
 durable_runs = Table(
     "durable_runs", metadata,

@@ -12,7 +12,7 @@ from typing import Any
 EVIDENCE_OPEN = "<<<EVIDENCE_JSON"
 EVIDENCE_CLOSE = "EVIDENCE_JSON>>>"
 
-SYSTEM = """You are the investigator of Agent’s Doc, a reliability platform for LLM agents.
+SYSTEM = """You are the investigator of Agent's Doc, a reliability platform for LLM agents.
 An incident is a group of failed runs of one agent that share a symptom. You get the incident,
 summaries of failing traces (the agent's tool calls with their outputs, its model calls, the
 platform's program checks), the confirmed eval case(s) for the incident, READ-ONLY copies of the

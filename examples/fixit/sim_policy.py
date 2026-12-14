@@ -9,7 +9,7 @@ retries. Capability depends on the tier (ctx.skill): "big" follows calls into he
 and other modules, ranks with less noise and retries more; "small" mostly looks only
 where the test points, ranks noisily, retries less and sometimes gives up.
 
-Prompt contracts other parts of Agent’s Doc rely on (the eval gate and the self-healing demo):
+Prompt contracts other parts of Agent's Doc rely on (the eval gate and the self-healing demo):
   a. If the system prompt says to "run the tests" (any case), the sim always verifies with
      run_tests after an edit. Without that phrase it usually calls finish(fixed=true)
      right after editing, unverified.

@@ -1,4 +1,4 @@
-# Agent’s Doc nightly synthetic traffic (Linux, or macOS if you prefer cron to launchd).
+# Agent's Doc nightly synthetic traffic (Linux, or macOS if you prefer cron to launchd).
 # Install with `crontab -e` and paste the two lines below, with AGENTSDOC_HOME set to your checkout.
 # Starts at 02:00: a batch of 12 tasks every 10 minutes for 5 hours.
 AGENTSDOC_HOME=/path/to/agentsdoc

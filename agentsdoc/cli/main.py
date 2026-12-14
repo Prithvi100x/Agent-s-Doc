@@ -8,7 +8,7 @@ import typer
 
 import agentsdoc.cli as _pkg
 
-app = typer.Typer(help="Agent’s Doc: self-healing reliability for LLM agents.", no_args_is_help=True,
+app = typer.Typer(help="Agent's Doc: self-healing reliability for LLM agents.", no_args_is_help=True,
                   add_completion=False)
 
 for _m in sorted(pkgutil.iter_modules(_pkg.__path__), key=lambda m: m.name):

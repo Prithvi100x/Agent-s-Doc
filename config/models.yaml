@@ -1,8 +1,16 @@
 # Model aliases used by agents. An agent asks for an alias ("small", "big", "judge")
 # or for "auto" to let the router choose. Each alias has a fallback chain: the gateway
 # tries each entry in order and skips providers that are not set up (no API key) or
-# not reachable. The project never depends on a free API being up: every chain ends
-# in a local model, and the "sim" model is a test double used in CI and tests.
+# not reachable. The project never depends on a free API being up: every chain has
+# a local Ollama model.
+#
+# The sim/* entries are the test double used in CI and tests. They are used ONLY when
+# AGENTSDOC_BACKEND=sim; with "ollama" or "local" they are dropped, so if no real model
+# answers the gateway returns HTTP 503 saying what to fix (e.g. `ollama pull qwen3:4b`)
+# instead of silently answering with the simulation.
+#
+# 16 GB Mac: to keep only one local model in memory, point "big" and "investigator" at
+# ollama/qwen3:4b (see docs/mac-setup.md, "Model swapping on 16 GB").
 #
 # Model names change often on free tiers. Check them with `agentsdoc doctor`.
 aliases:
@@ -30,6 +38,9 @@ providers:
   ollama:
     base_url: ${OLLAMA_URL:-http://localhost:11434/v1}
     api_key: ollama
+    # Model-name prefixes whose "thinking" is turned off: the gateway sends "think": false and
+    # appends Qwen3's soft switch " /no_think" to the system message. Remove to let them think.
+    no_think_models: ["qwen3"]
   groq:
     base_url: https://api.groq.com/openai/v1
     key_env: GROQ_API_KEY

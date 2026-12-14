@@ -1,5 +1,5 @@
 # OpenTelemetry Collector (core distribution).
-# In:  OTLP over HTTP (4318) and gRPC (4317) from the Agent’s Doc SDK and gateway on the host.
+# In:  OTLP over HTTP (4318) and gRPC (4317) from the Agent's Doc SDK and gateway on the host.
 # Out: Tempo over OTLP gRPC. The collector's own metrics are exposed on :8888 for Prometheus.
 receivers:
   otlp:

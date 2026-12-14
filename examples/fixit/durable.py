@@ -8,7 +8,7 @@ inside this workflow. What this module adds:
     in a checkpointed step (so it is copied once, and finished file edits stay on disk), and
     removed in the last step;
   * the platform checks (verify) as a checkpointed step;
-  * the same Agent’s Doc run id across the crash (agentsdoc.durable.run).
+  * the same Agent's Doc run id across the crash (agentsdoc.durable.run).
 
 Usage:
     python -m examples.fixit.durable run bank-001 --workflow-id demo-1
