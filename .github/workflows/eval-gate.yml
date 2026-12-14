@@ -45,8 +45,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: pyproject.toml   # no requirements.txt in this repo
       - name: Install
-        run: pip install -e ".[dev]"
+        # durable (DBOS) and oss (OpenAI Agents SDK) are needed by tests/test_durable.py and
+        # tests/test_oss_agent.py; with ".[dev]" alone the durable tests fail on "No module named dbos".
+        run: pip install -e ".[durable,oss,dev]"
 
       - name: Unit tests
         run: python -m pytest -q

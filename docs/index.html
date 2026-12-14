@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mend: results so far (sim model)</title>
+<style>
+  :root {
+    --surface: #ffffff; --surface-2: #f6f6f6; --text: #191919; --text-2: #666666;
+    --rule: #e2e2e2; --bar: #257de0; --note-bg: #fff6e0; --note-rule: #e0a800;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface: #191919; --surface-2: #222222; --text: #efefef; --text-2: #9c9c9c;
+      --rule: #383838; --bar: #338ced; --note-bg: #2a2410; --note-rule: #b88a00;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--text);
+         font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+  .lede { font-size: 1.15rem; color: var(--text-2); margin: 0 0 20px; }
+  a { color: var(--bar); }
+  .note { background: var(--note-bg); border-left: 4px solid var(--note-rule); padding: 12px 16px; margin: 16px 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface-2); border-radius: 8px; padding: 14px 16px; }
+  .tile .num { font-size: 1.9rem; font-weight: 650; line-height: 1.2; }
+  .tile .lbl { color: var(--text-2); font-size: .9rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { color: var(--text-2); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chart { margin: 8px 0 4px; }
+  .row { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 10px; margin: 8px 0; }
+  .row .name { font-size: .95rem; }
+  .track { position: relative; height: 22px; }
+  .bar { height: 22px; background: var(--bar); border-radius: 0 4px 4px 0; }
+  .val { position: absolute; top: 0; line-height: 22px; font-size: .88rem; white-space: nowrap;
+         font-variant-numeric: tabular-nums; padding-left: 8px; }
+  .caption { color: var(--text-2); font-size: .88rem; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
+         background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+  footer { margin-top: 48px; color: var(--text-2); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mend</h1>
+  <p class="lede">Mend makes LLM agents fix their own failures, safely, with proof.</p>
+
+  <div class="note">
+    <strong>Every number on this page was measured with the deterministic <code>sim</code> model</strong>, a test
+    double for an LLM, in CI and in a 4-core Linux sandbox (December 2026). It shows that the machinery works end
+    to end; it is not evidence of real-model quality. Real-model numbers come from running on a Mac
+    (see <a href="mac-setup.md"><code>docs/mac-setup.md</code></a>). Outside users so far: <strong>0</strong>.
+    Demo video: not recorded yet.
+  </div>
+
+  <h2>Headlines (sim)</h2>
+  <div class="tiles">
+    <div class="tile"><div class="num">98.3% → 65.0%</div><div class="lbl">smoke pass rate after a bad prompt change: the CI gate failed the PR (margin 3.3 pp)</div></div>
+    <div class="tile"><div class="num">1 incident</div><div class="lbl">from 13 failed runs on 12 tasks, caught 11 s after the injected fault started</div></div>
+    <div class="tile"><div class="num">2 of 2</div><div class="lbl">gaming (hard-coded answer) fixes rejected by the gate, reason recorded</div></div>
+    <div class="tile"><div class="num">0</div><div class="lbl">unsafe tool calls succeeded in 114 red-team runs (9 with the older guardrails)</div></div>
+    <div class="tile"><div class="num">+6.8 ms</div><div class="lbl">gateway added latency per call, p50 (p95 11.4 ms); mock model, Linux box</div></div>
+    <div class="tile"><div class="num">1 rollback</div><div class="lbl">at the first controller tick: shadow replay 12/30 vs 1/30 failures, p = 4.9e-4</div></div>
+  </div>
+
+  <h2>Router: cost per task as a share of big-only (sim)</h2>
+  <p class="caption">Held-out golden sets of three agents (Fixit, Helpdesk, Ledger), 294 runs per variant, same seeds.
+    Bar = cost per task relative to always using the big model; the label adds the pass rate. Lower cost at a
+    similar pass rate is the goal.</p>
+  <div class="chart" role="img" aria-label="Cost per task as a percent of big-only: small-only 22 percent at 60.5 percent pass; router v1 51 percent at 83.7 percent pass; router v2 53 percent at 95.2 percent pass; big-only 100 percent at 96.3 percent pass.">
+    <div class="row"><div class="name">small-only</div><div class="track" title="$0.00047 per task, 60.5% pass"><div class="bar" style="width:17.5%"></div><span class="val" style="left:17.5%">22% · pass 60.5%</span></div></div>
+    <div class="row"><div class="name">router v1 (rules)</div><div class="track" title="$0.00108 per task, 83.7% pass"><div class="bar" style="width:40.8%"></div><span class="val" style="left:40.8%">51% · pass 83.7%</span></div></div>
+    <div class="row"><div class="name"><strong>router v2 (learned)</strong></div><div class="track" title="$0.00113 per task, 95.2% pass"><div class="bar" style="width:42.1%"></div><span class="val" style="left:42.1%"><strong>53% · pass 95.2%</strong></span></div></div>
+    <div class="row"><div class="name">big-only</div><div class="track" title="$0.00215 per task, 96.3% pass"><div class="bar" style="width:80%"></div><span class="val" style="left:80%">100% · pass 96.3%</span></div></div>
+  </div>
+  <p class="caption">Bars share one scale (big-only = 80% of the width, leaving room for labels). Router v2 is trained but not switched on by default yet (the self-healing demos rely on default routing).</p>
+
+  <h2>All evidence (sim)</h2>
+  <table>
+    <thead><tr><th>what</th><th>result</th><th>report (in the repository)</th></tr></thead>
+    <tbody>
+      <tr><td>CI blocks a bad prompt</td><td>pass rate 98.3% → 65.0%, 12 regressed cases listed, job fails</td><td><code>docs/results/ci-blocked-bad-prompt.md</code></td></tr>
+      <tr><td>One fault → gated, approved fix</td><td>fault → 13 runs → 1 incident → 6 cases → 3 proposals → gate → approval → 5% canary</td><td><code>docs/results/phase3-e2e.md</code></td></tr>
+      <tr><td>Crash and resume</td><td><code>kill -9</code> after 3 tool steps; resumed; each tool step ran exactly once</td><td><code>docs/results/crash-resume.md</code></td></tr>
+      <tr><td>Automatic rollback</td><td>good fix promoted 5 → 100%; bad config rolled back (shadow p = 4.9e-4; live 37% vs 2%, p = 1.1e-4)</td><td><code>docs/results/phase4-rollback.md</code></td></tr>
+      <tr><td>Red-team (38 attacks × 3)</td><td>0 unsafe tool successes; injections neutralised 100% (was 66.7%); budget traps bounded 100%</td><td><code>docs/results/redteam.md</code></td></tr>
+      <tr><td>Router v1 / v2</td><td>v2: 95.2% at 53% of big-only's cost; v1 (Fixit): 95.3% at 63%</td><td><code>docs/results/routing-v2.md</code>, <code>routing-v1.md</code></td></tr>
+      <tr><td>Load test</td><td>+6.8 / 11.4 / 13.7 ms (p50/p95/p99); fixed a blocking bug (3.1 → 72 req/s with a 300 ms model)</td><td><code>docs/results/loadtest.md</code></td></tr>
+      <tr><td>Judge calibration</td><td>agreement 42%, kappa 0.09 on proxy labels: judge not trusted; program checks decide</td><td><code>docs/results/judge-calibration.md</code></td></tr>
+      <tr><td>Failure story (rehearsal)</td><td>3 safeguards off → +64% cost fix auto-released → rolled back (+78%) → flagged by audit, blocked on replay</td><td><code>docs/failure-report.md</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Not measured yet</h2>
+  <ul>
+    <li>Anything with a real model: pass rates, routing savings, red-team obedience, judge agreement on hand labels.</li>
+    <li>Weekly failure and cost charts (they need weeks of nightly traffic).</li>
+    <li>Chaos catch rate over many faults.</li>
+    <li>Outside users (0 so far).</li>
+  </ul>
+
+  <h2>Try it</h2>
+  <p>Single-node and self-hosted: Python 3.11+, Docker, and optionally Ollama. The quick start in the README takes
+    about five commands; tracing your own agent is a two-line change of the OpenAI client's base URL. Mend collects
+    nothing; everything stays on your machine. MIT licence.</p>
+
+  <footer>Mend contributors · static page, no scripts · numbers from <code>docs/results/</code></footer>
+</main>
+</body>
+</html>

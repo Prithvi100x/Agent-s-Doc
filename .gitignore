@@ -7,3 +7,8 @@ __pycache__/
 .env
 build/
 dist/
+
+# local logs and backups (gateway.log, logs/traffic.log, .env.bak from the quick start)
+*.log
+logs/
+.env.bak

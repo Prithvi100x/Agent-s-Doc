@@ -1,0 +1,214 @@
+# Running Mend on a MacBook Air (M5, 16 GB) with real models
+
+This is the setup the real numbers come from. Everything in `docs/results/` so far was measured with the `sim`
+test double in a Linux sandbox; this page gets you from a clean Mac to real-model runs, a nightly history of
+traffic and faults, and the first real-model re-measurements.
+
+On 16 GB, **memory is the limit, not speed**: macOS, the browser and the editor take 5-6 GB, the Docker services
+2-3 GB, and one small local model 2.5-3.5 GB. So the small model runs locally, big-model work goes to free
+hosted APIs when you add keys (optional), and an 8B local model is the fallback, not the default.
+
+## 1. Install the tools
+
+```bash
+# Homebrew (https://brew.sh) if you don't have it, then:
+brew install python@3.12 git
+brew install ollama              # or download the app from https://ollama.com/download
+brew install --cask docker       # Docker Desktop
+```
+
+**Run Ollama natively, never in Docker.** Docker on macOS cannot use the Apple GPU, so a model inside a
+container runs on the CPU only and is several times slower. Start it with the Ollama app, or
+`brew services start ollama`, or `ollama serve` in a terminal.
+
+## 2. Pull the models in `config/models.yaml`
+
+The aliases in `config/models.yaml` name these local models (each chain ends in a local model):
+
+| alias | chain (first reachable wins) | local model to pull | size at 4-bit (about) |
+|---|---|---|---|
+| `small` (router's cheap tier) | `ollama/qwen3:4b` | `qwen3:4b` | 2.5 GB |
+| `big` | Groq gpt-oss-120b -> Cerebras gpt-oss-120b -> `ollama/qwen3:8b` | `qwen3:8b` (fallback) | 5.2 GB |
+| `judge` | Gemini 2.5 Flash -> `ollama/gemma3:4b` | `gemma3:4b` (a different family from the agents) | 3.3 GB |
+| `investigator` | Groq -> Cerebras -> `ollama/qwen3:8b` | `qwen3:8b` | (same as big) |
+
+```bash
+ollama pull qwen3:4b
+ollama pull qwen3:8b
+ollama pull gemma3:4b
+```
+
+`mend up` and `mend doctor` read `config/models.yaml` and list any local model that is still missing, so if
+the file changes, trust them over this table. Ollama keeps only the models in use in memory and unloads idle
+ones after 5 minutes; to keep the 8B fallback from sitting next to the 4B model, set
+`OLLAMA_MAX_LOADED_MODELS=1` (in the app's environment, or before `ollama serve`).
+
+## 3. Docker Desktop: cap its memory
+
+Docker Desktop -> Settings -> Resources -> Memory: **3 GB** (4 GB at most), CPUs 4, swap 1 GB. The compose
+file gives every service a `mem_limit` that adds up to about 2.4 GB (Postgres 512 MB, Tempo 768 MB, Prometheus
+512 MB, Grafana 512 MB, Collector 192 MB), so 3 GB leaves room for the VM itself and the services can never
+starve the model.
+
+## 4. Python environment and settings
+
+```bash
+git clone https://github.com/<owner>/mend.git && cd mend
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e ".[durable,oss,dev]"     # durable = DBOS crash-resume, oss = OpenAI Agents SDK example
+cp .env.example .env                    # defaults: Postgres from compose, gateway on :8787, MEND_BACKEND=ollama
+```
+
+`.env` is git-ignored. Leave `MEND_BACKEND=ollama` (the full chains: local models plus any free APIs whose key
+is set) or use `MEND_BACKEND=local` to never call a hosted API. Values already exported in your shell override
+`.env`.
+
+## 5. Start the stack and the gateway
+
+```bash
+mend up                  # Postgres, OTel Collector, Tempo, Prometheus, Grafana; creates the tables; checks Ollama
+mend gateway             # in a second terminal (or a launchd job); listens on 127.0.0.1:8787
+mend doctor              # every check should be OK; WARN on API keys is fine
+```
+
+Grafana: <http://localhost:3000> (admin/admin, dashboard *Mend overview*). All ports bind to 127.0.0.1 only.
+If several agents run at once, `uvicorn mend.gateway.app:app --port 8787 --workers 2` is a reasonable
+alternative to `mend gateway` (see `docs/results/loadtest.md`).
+
+## 6. First Fixit run, and the trace
+
+```bash
+python -m examples.fixit.agent bank-002          # one task: read, edit, run tests, finish
+mend runs -n 5                                   # status, cost, steps, trace id
+python deploy/smoke_trace.py                     # checks SDK -> gateway -> Collector -> Tempo end to end
+```
+
+Open the dashboard, click the run's `trace_id`, and you see the `invoke_agent` span with its `chat` and
+`execute_tool` children, tokens and `mend.cost.usd`. A first run on a 4B model takes tens of seconds; that is
+normal. Then the Helpdesk and Ledger agents:
+
+```bash
+mend eval --agent fixit --set smoke --repeats 1      # 20 cases, a first look
+mend eval --agent helpdesk --set golden --repeats 1
+mend eval --agent oss --set golden --repeats 1       # Ledger, the OpenAI Agents SDK agent
+```
+
+## 7. Nightly traffic and chaos (start this early and never stop)
+
+The weekly charts need a long history, so give the demo agents work every night and inject faults on a
+schedule. Details: [deploy/schedule/README.md](../deploy/schedule/README.md).
+
+```bash
+mkdir -p logs
+sed "s|__MEND_HOME__|$PWD|g" deploy/schedule/com.mend.traffic.plist > ~/Library/LaunchAgents/com.mend.traffic.plist
+launchctl load ~/Library/LaunchAgents/com.mend.traffic.plist     # 02:00: 12 tasks every 10 min for 5 h
+```
+
+Chaos: one seeded-random fault from `taskbank/chaos-plan.yaml` per slot, logged in `chaos_events` (the answer
+key for the catch rate). With cron (`crontab -e`), next to the traffic job:
+
+```cron
+10 2 * * * cd "$MEND_HOME" && .venv/bin/mend chaos schedule --plan taskbank/chaos-plan.yaml >> logs/chaos.log 2>&1
+10 4 * * * cd "$MEND_HOME" && .venv/bin/mend chaos schedule --plan taskbank/chaos-plan.yaml --seed-offset 1 >> logs/chaos.log 2>&1
+```
+
+(or copy the traffic plist and change its program arguments). Then run the loop during the day, or as another
+scheduled job:
+
+```bash
+mend loop --interval 900          # detect -> learn -> investigate -> gate; waits for you to confirm/approve
+mend chaos report                 # catch rate, time to catch, fixed
+```
+
+A sleeping MacBook runs no jobs: keep it on power with sleep disabled overnight, or
+`sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00`. Every traffic run is tagged `source=traffic`, and charts
+label it as generated traffic.
+
+## 8. Overnight full eval
+
+Run long suites overnight, plugged in. A full golden pass is 50 Fixit cases x 3 repeats (150 runs), plus
+Helpdesk and Ledger:
+
+```bash
+caffeinate -i sh -c '
+  mend eval --agent fixit --set golden --repeats 3 --json logs/eval-fixit.json &&
+  mend eval --agent helpdesk --set golden --repeats 3 --json logs/eval-helpdesk.json &&
+  mend eval --agent oss --set golden --repeats 3 --json logs/eval-oss.json
+' >> logs/eval.log 2>&1
+```
+
+Keep `--concurrency` at 2-4: the model is the bottleneck, and more parallel calls only queue inside Ollama.
+
+## 9. Optional free API keys
+
+Never required: every chain ends in a local model and the platform must work with none of them. They make
+the big tier, the investigator and the judge faster and better. Put keys in `.env`.
+
+| key | provider | used for | free tier (as reported Sep 2026 - **limits change; check the provider's page**) |
+|---|---|---|---|
+| `GROQ_API_KEY` | [Groq](https://console.groq.com) | `big` tier and the investigator (gpt-oss-120b) | about 30 requests/min, 1,000/day |
+| `CEREBRAS_API_KEY` | [Cerebras](https://cloud.cerebras.ai) | `big` / investigator fallback, batch eval runs | about 30 requests/min, about 1M tokens/day |
+| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com) | `judge` (a different model family from the agents) | 5-15 requests/min, 20-1,500/day by model; prompts may be used for training outside the EU/UK |
+| `GITHUB_MODELS_TOKEN` | GitHub Models | optional CI judge | 15 requests/min, 150-1,000/day |
+| `OPENROUTER_API_KEY` | OpenRouter free models | occasional cross-checks | 20 requests/min, 50/day |
+
+Model names on free tiers change often; `mend doctor` shows which providers are configured and reachable. A
+full overnight eval can exceed a daily cap; when a provider refuses, the gateway falls through to the next
+entry in the chain (ending at the local model), so results stay valid but slower. Note which provider served
+each result (`llm_calls.model`) before quoting numbers.
+
+## 10. Heat and power
+
+The Air has no fan. Under a long eval it warms up and throttles, so throughput falls and latency rises after
+the first several minutes. Run long evals and the load test **overnight, plugged in**, keep the CI smoke suite
+small, and do not compare latency numbers from a cool machine with numbers from a hot one (the gate's latency
+check is wall-clock and load-sensitive; see `docs/failure-report.md`).
+
+## 11. Memory budget (estimates, not measurements)
+
+| what | memory |
+|---|---|
+| macOS, browser, editor | 5-6 GB |
+| Docker services (compose `mem_limit` total 2.4 GB; Docker Desktop cap 3 GB) | 2-3 GB |
+| `qwen3:4b` in Ollama (small tier) | 2.5-3.5 GB |
+| Mend gateway + one agent process (Python) | 0.3-0.5 GB |
+| free headroom | 3-5 GB |
+| *only when no API key is set:* `qwen3:8b` fallback (big/investigator) | about 5-6 GB: close the browser and other apps, or let Ollama swap models (`OLLAMA_MAX_LOADED_MODELS=1`) |
+
+Check the real numbers in Activity Monitor (Memory tab, "Memory Pressure" should stay green) and
+`docker stats`, and replace this table with them.
+
+Storage: models plus traces need roughly 30-60 GB. Prometheus keeps 30 days (`--storage.tsdb.retention.time=30d`);
+check Tempo's retention in `deploy/tempo.yaml`.
+
+## 12. First real-model checklist
+
+The sim numbers **will** differ from real ones; that is the point of running here. The first time real models
+answer, verify each item and write down what you find (a new file in `docs/results/`, never over a sim report):
+
+- [ ] `mend doctor` is all OK (WARN only for API keys you chose not to set).
+- [ ] `python deploy/smoke_trace.py` passes: one trace in Tempo holds the SDK and gateway spans.
+- [ ] Fixit, Helpdesk and Ledger each complete a task. Real models break tool-call JSON, skip tool calls and
+      time out; look at a few failed runs in Tempo before tuning anything.
+- [ ] Measure the noise margin on real models (it will be larger than the sim's 3.3 pp), and commit it so CI
+      on the Mac or a self-hosted runner uses it:
+      `mend eval-noise --agent fixit --set smoke --runs 4 --repeats 3 --out evals/noise/fixit-smoke.json`.
+- [ ] Re-run the router comparison: `mend eval-routing --agent fixit --set golden --repeats 3`. Router v1's rules
+      were tuned to the sim (which decides the root cause at turn 2); expect to retune them.
+- [ ] Retrain router v2 on real data: `mend router train -a fixit -a helpdesk -a oss`, then `mend router show`.
+      Do not `mend router apply` until it beats v1 on the held-out set (see `docs/results/routing-v2.md` for why
+      it is not switched on yet).
+- [ ] Hand-label 50 outputs and measure judge agreement:
+      `mend judge label --agent fixit -n 50 --source eval`, then `mend judge agreement --agent fixit`.
+      Treat Cohen's kappa below 0.6 as "fix the rubric first" (the sim judge scored 0.09).
+- [ ] Re-run the red-team set: `mend redteam run --agent helpdesk --repeats 3` and `mend redteam fp`. How often a
+      real model obeys an injection is the number that matters, and the sim cannot give it.
+- [ ] Check the gate's cost and latency limits against real variance: run `mend gate` on one proposal twice and
+      compare `scores.cost`/latency between the runs.
+- [ ] Re-run the crash-resume demo against the compose Postgres (`docs/results/crash-resume.md`) and the
+      rollback demo (`docs/results/phase4-rollback.md`); record both on video for the demo.
+- [ ] Load test the real path: `mend gateway` with Ollama, then
+      `python -m loadtest.loadgen ramp --url http://127.0.0.1:8787 --levels 1,2,4,8`.
+- [ ] Note the memory you actually see (Activity Monitor, `docker stats`) and replace the estimates above.
+- [ ] After a week of nightly traffic and chaos: `mend chaos report` (catch rate), `mend status`, and the first
+      weekly chart. Label every chart "synthetic traffic".
