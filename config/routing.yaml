@@ -4,6 +4,10 @@
 # Rules use only these generic features, never task ids or task content.
 # Evidence for the bugfix rules: docs/results/routing-v1.md (sim model; rerun on real models
 # with `mend eval-routing --agent fixit --set golden`).
+# Router v2 (config/router_v2.json, docs/results/routing-v2.md) beats these rules on held-out tasks (sim)
+# but is NOT switched on yet: it removes failures that the self-healing demos and their tests rely on.
+# To switch: `mend router apply` (adds `classifier: router_v2.json` and drops the bugfix-* rules, which
+# would otherwise run before the classifier); retrain with `mend router train -a fixit -a helpdesk -a oss`.
 default: small
 rules:
   - name: long-context

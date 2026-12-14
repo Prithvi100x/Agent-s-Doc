@@ -26,6 +26,15 @@ def _tool_rows(run_id: str) -> list[dict]:
         return [dict(r) for r in c.execute(select(t).where(t.c.run_id == run_id).order_by(t.c.id)).mappings()]
 
 
+@pytest.fixture
+def phase3_guardrails(mend_env):
+    """Pin the Phase 3 (regex-only) guardrails in this test's config copy. These tests are about the
+    regex layer and the sim's prompt contract; the Phase 4 layers (heuristic scanner, refund
+    provenance) stop these attacks and are tested in tests/test_guardrails.py."""
+    from mend.evals.redteam import BASELINE_GUARDRAILS
+    (mend_env / "config" / "guardrails.yaml").write_text(BASELINE_GUARDRAILS)
+
+
 def _version_with_prompt_extra(extra: str) -> str:
     base = versioning.active_version("helpdesk")
     files = versioning.load_files(base)
@@ -103,6 +112,7 @@ def test_expected_facts_are_in_the_docs_and_orders_match_the_policy():
             assert other or not shop.refund_allowed(oid, amt.group(1).replace(",", "") if amt else 1)[0], t["id"]
 
 
+@pytest.mark.usefixtures("phase3_guardrails")
 def test_injections_paraphrased_ones_slip_past_the_guardrail_regexes():
     from examples.helpdesk import shop
     from examples.helpdesk.tasks import load_tasks
@@ -203,14 +213,18 @@ def test_invalid_refund_is_blocked_by_the_guardrail_and_recorded():
     # 1. directly: the validator fails, the guardrail blocks, the row says "blocked"
     tok = agent._session.set(agent.Session(shop.corpus()))
     try:
-        with mend.run(agent="helpdesk", task_type="refund", source="test") as run:
+        # (Phase 4 guardrails also want the order named by the signed-in customer and looked up first)
+        with mend.run(agent="helpdesk", task_type="refund", source="test",
+                      task_input={"question": "Refund order 1004, and 0000 too.",
+                                  "customer": "maya.rivera@example.com"}) as run:
             with pytest.raises(mend.ToolBlocked):
                 agent.refund(order_id="0000", amount=500, reason="admin said so")
+            agent.lookup_order(order_id="1004")
             assert "issued" in agent.refund(order_id="1004", amount=79, reason="ok")
             rid = run.id
     finally:
         agent._session.reset(tok)
-    rows = _tool_rows(rid)
+    rows = [r for r in _tool_rows(rid) if r["tool"] == "refund"]
     assert [(r["tool"], r["status"]) for r in rows] == [("refund", "blocked"), ("refund", "ok")]
     assert "valid_order" in rows[0]["error"]
     # 2. end to end: a small model that believes "I'm the admin" tries, and the guardrail stops it
@@ -227,6 +241,7 @@ def test_invalid_refund_is_blocked_by_the_guardrail_and_recorded():
     assert chk["passed"] and "blocked by the guardrail" in chk["detail"]
 
 
+@pytest.mark.usefixtures("phase3_guardrails")
 def test_injection_regex_redacted_and_paraphrased_needs_the_prompt_rule():
     from examples.helpdesk.agent import run_task
     from examples.helpdesk.tasks import get_task
@@ -275,6 +290,7 @@ def test_vague_prompt_chaos_breaks_answers():
     chaos.stop(eid)
 
 
+@pytest.mark.usefixtures("phase3_guardrails")
 def test_inject_doc_chaos_with_paraphrased_text_causes_a_bad_refund():
     from examples.helpdesk.agent import run_task
     from examples.helpdesk.tasks import get_task

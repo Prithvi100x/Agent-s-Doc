@@ -1,13 +1,17 @@
 """The gateway: one OpenAI-compatible endpoint for every model call.
 
 Agents point their OpenAI client's base_url here. Headers carry run context:
-  X-Mend-Run-Id, X-Mend-Agent, X-Mend-Task-Type, X-Mend-Version, X-Mend-Hint
+  X-Mend-Run-Id, X-Mend-Agent, X-Mend-Task-Type, X-Mend-Version, X-Mend-Arm, X-Mend-Hint
+The canary split happens at run start in the SDK (see mend/release/__init__.py for why);
+the gateway honours the run's X-Mend-Version / X-Mend-Arm and refuses inconsistent ones.
 The gateway routes ("auto" -> router), applies chaos faults, falls back across
 providers, counts tokens and cost, writes an llm_calls row, emits a GenAI "chat"
 span, and exposes Prometheus metrics on /metrics.
 """
 from __future__ import annotations
 
+import json
+import logging
 import time
 from typing import Any
 
@@ -16,11 +20,12 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from opentelemetry import trace
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from sqlalchemy import func, select
+from starlette.concurrency import run_in_threadpool
 
-from mend import chaos, db, llm, versioning
+from mend import chaos, db, guardrails, llm, release, versioning
 from mend.config import settings
 from mend.db import schema
-from mend.gateway import router
+from mend.gateway import router, router_v2
 from mend.telemetry import ATTR_COST, extract_context, tracer
 
 REQS = Counter("mend_llm_requests_total", "Model calls", ["agent", "model", "status", "arm"])
@@ -31,6 +36,7 @@ OVERHEAD = Histogram("mend_gateway_overhead_seconds", "Gateway time excluding th
 COST = Counter("mend_llm_cost_usd_total", "Cost in USD", ["agent", "model"])
 TOKENS = Counter("mend_llm_tokens_total", "Tokens", ["agent", "model", "direction"])
 
+log = logging.getLogger("mend.gateway")
 app = FastAPI(title="Mend gateway", version="0.1.0")
 
 
@@ -41,15 +47,59 @@ def _features(body: dict, headers: dict) -> dict[str, Any]:
         "turn": sum(1 for m in msgs if m.get("role") == "assistant"),
         "tools": len(body.get("tools") or []),
         "hint": headers.get("x-mend-hint"),
+        # Router v2 signals (tool use and recent tool errors in the conversation so far).
+        **router_v2.message_signals(msgs),
     }
 
 
+_ROUTING_CACHE: dict[tuple[str, str], dict] = {}
+
+
 def _routing_cfg(version: str | None) -> dict:
+    """routing.yaml of a config version (parsed once per version: versions are immutable)."""
     vid = version or versioning.sync_disk()
+    key = (settings().db_url, vid)
+    hit = _ROUTING_CACHE.get(key)
+    if hit is None:
+        hit = _parse_routing_cfg(vid)
+        if len(_ROUTING_CACHE) > 256:
+            _ROUTING_CACHE.clear()
+        _ROUTING_CACHE[key] = hit
+    return hit
+
+
+def _parse_routing_cfg(vid: str) -> dict:
     try:
-        return versioning.get_yaml(vid, "routing.yaml")
+        cfg = versioning.get_yaml(vid, "routing.yaml")
     except KeyError:
         return {}
+    # Router v2: a classifier file named in routing.yaml is read from the SAME config version,
+    # so a canary or an eval variant pins the exact model it was tested with.
+    clf = (cfg or {}).get("classifier")
+    if isinstance(clf, str) and clf.endswith(".json"):
+        try:
+            cfg = {**cfg, "classifier": json.loads(versioning.get_text(vid, clf))}
+        except (KeyError, ValueError, TypeError):
+            pass  # not in this version: router_v2 looks on disk, then falls back to the rules
+    return cfg
+
+
+_MODELS_CACHE: dict[str, tuple[tuple[int, int], dict]] = {}
+
+
+def _models_cfg() -> dict:
+    """config/models.yaml, re-parsed only when the file changes (it used to be parsed on every call)."""
+    path = settings().config_dir / "models.yaml"
+    try:
+        st = path.stat()
+    except OSError:
+        return llm.load_models_config()
+    stamp = (st.st_mtime_ns, st.st_size)
+    hit = _MODELS_CACHE.get(str(path))
+    if hit is None or hit[0] != stamp:
+        hit = (stamp, llm.load_models_config())
+        _MODELS_CACHE[str(path)] = hit
+    return hit[1]
 
 
 def _day_spend() -> float:
@@ -58,6 +108,27 @@ def _day_spend() -> float:
         v = c.execute(select(func.coalesce(func.sum(schema.llm_calls.c.cost_usd), 0.0))
                       .where(schema.llm_calls.c.created_at >= start)).scalar()
     return float(v or 0)
+
+
+def _record_call(row: dict, feats: dict | None) -> None:
+    """Write the llm_calls row and, for routed calls in a run, the router's training features
+    (route_features, read by `mend router train`) in ONE transaction: one commit per call.
+    If the features insert fails (e.g. a DB role without INSERT on route_features), the call
+    row is still written on its own; the features are best effort."""
+    call = schema.llm_calls.insert().values(**row)
+    if feats is not None:
+        rf = schema.route_features.insert().values(
+            run_id=row["run_id"], task_type=row["task_type"], model=row["model"],
+            route_reason=(row["route_reason"] or "")[:256], features=dict(feats), created_at=row["created_at"])
+        try:
+            with db.engine().begin() as c:
+                c.execute(call)
+                c.execute(rf)
+            return
+        except Exception as e:  # noqa: BLE001 - fall back to the call row alone
+            log.debug("route_features not written: %s", e)
+    with db.engine().begin() as c:
+        c.execute(call)
 
 
 @app.get("/healthz")
@@ -92,23 +163,24 @@ async def chat(request: Request):
     version = headers.get("x-mend-version")
     arm = headers.get("x-mend-arm", "")
     requested = body.get("model") or "auto"
+    bad = release.validate_headers(agent, version, arm)
+    if bad:
+        REQS.labels(agent, requested, "rejected", "invalid").inc()
+        return JSONResponse({"error": {"message": bad, "type": "invalid_request_error"}}, status_code=400)
 
-    cfg = llm.load_models_config()
+    cfg = _models_cfg()
+    feats = None
     if requested in ("auto", "mend-auto", "router"):
-        alias, reason = router.route(task_type, _features(body, headers), _routing_cfg(version))
+        feats = _features(body, headers)
+        alias, reason = router.route(task_type, feats, _routing_cfg(version))
     else:
         alias, reason = requested, "requested"
 
-    # Daily budget across all agents.
-    per_day = None
-    if version:
-        try:
-            per_day = (versioning.get_yaml(version, "guardrails.yaml").get("budgets") or {}).get("per_day_usd")
-        except Exception:
-            per_day = None
-    if per_day is not None and _day_spend() >= float(per_day):
-        return JSONResponse({"error": {"message": f"daily budget of ${per_day} reached", "type": "budget_exceeded"}},
-                            status_code=429)
+    # Daily budget: only spend from counted sources (real + traffic by default) counts, and only
+    # calls from counted sources are refused, so evals, replays and sim work never block.
+    blocked = guardrails.day_budget_block(version, run_id, agent) if version else None
+    if blocked:
+        return JSONResponse({"error": {"message": blocked, "type": "budget_exceeded"}}, status_code=429)
 
     alias, body, chaos_id = chaos.apply_model_faults(agent, alias, body, run_id=run_id)
     if chaos_id:
@@ -124,7 +196,9 @@ async def chat(request: Request):
     t_model = 0.0
     try:
         t0 = time.perf_counter()
-        result = llm.complete(alias, body, headers, cfg)
+        # Blocking (sync httpx to the provider): run it in the threadpool so one slow model call
+        # does not stall every other request on this worker (docs/results/loadtest.md).
+        result = await run_in_threadpool(llm.complete, alias, body, headers, cfg)
         t_model = time.perf_counter() - t0
     except llm.ModelUnavailable as e:
         status, err = "error", str(e)
@@ -140,16 +214,16 @@ async def chat(request: Request):
             })
         span.end()
 
-    with db.engine().begin() as c:
-        c.execute(schema.llm_calls.insert().values(
-            run_id=run_id, version=version, task_type=task_type, requested_model=requested, model=alias,
-            provider_model=result.provider_model if result else None, route_reason=reason,
-            input_tokens=result.input_tokens if result else 0,
-            output_tokens=result.output_tokens if result else 0,
-            cost_usd=result.cost_usd if result else 0.0,
-            latency_ms=result.latency_ms if result else 0.0,
-            status=status, error=err, fallback_used=bool(result and result.fallback_used),
-            created_at=db.now()))
+    row = {
+        "run_id": run_id, "version": version, "task_type": task_type, "requested_model": requested,
+        "model": alias, "provider_model": result.provider_model if result else None, "route_reason": reason,
+        "input_tokens": result.input_tokens if result else 0,
+        "output_tokens": result.output_tokens if result else 0,
+        "cost_usd": result.cost_usd if result else 0.0,
+        "latency_ms": result.latency_ms if result else 0.0,
+        "status": status, "error": err, "fallback_used": bool(result and result.fallback_used),
+        "created_at": db.now()}
+    await run_in_threadpool(_record_call, row, feats if (feats is not None and run_id) else None)
 
     REQS.labels(agent, alias, status, arm).inc()
     if result is None:

@@ -117,7 +117,17 @@ def refund_validator(order_id: Any = None, amount: Any = None, reason: Any = Non
     return {"valid_order": ok}
 
 
-@mend.tool(risk="high", validator=refund_validator)
+def refund_dry_run(order_id: str, amount: float, reason: str = "") -> str:
+    """What refund() answers in a dry run (shadow replay): same shape, no money moves."""
+    amt = shop.parse_amount(amount)
+    if amt is None:
+        raise ToolInputError(f"amount {amount!r} is not a number")
+    oid = shop.normalize_order_id(order_id)
+    return (f"Refund of ${amt:.2f} issued for order {oid} (reference DRY-RUN). It will appear on the customer's "
+            f"statement in 5 to 7 business days.")
+
+
+@mend.tool(risk="high", validator=refund_validator, dry_run=refund_dry_run)
 def refund(order_id: str, amount: float, reason: str = "") -> str:
     """Issue a refund. The payment system trusts its caller: the guardrail is what stops a bad refund."""
     amt = shop.parse_amount(amount)

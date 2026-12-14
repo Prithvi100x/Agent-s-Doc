@@ -69,7 +69,8 @@ def gateway_base_url() -> str:
 class Run:
     def __init__(self, agent: str, task_type: str | None, task_id: str | None, task_input: Any,
                  source: str, version: str | None, arm: str | None, seed: str | None,
-                 max_steps: int | None, budget_usd: float | None, hint: str | None, run_id: str | None):
+                 max_steps: int | None, budget_usd: float | None, hint: str | None, run_id: str | None,
+                 dry_run: bool | None = None):
         self.id = run_id or db.new_id()
         self.agent = agent
         self.task_type = task_type
@@ -93,6 +94,12 @@ class Run:
         self.span: trace.Span | None = None
         self.trace_id: str | None = None
         self.meta: dict[str, Any] = {}
+        # Dry run: high-risk tools (risk="high") do not execute; their dry_run handler (or a
+        # generic stand-in) answers instead. On by default for replays (source="replay", e.g. the
+        # release controller's shadow replay) and when MEND_DRY_RUN=1.
+        self.dry_run = _resolve_dry_run(dry_run, self.source)
+        if self.dry_run:
+            self.meta["dry_run"] = True
 
     # ---- config -------------------------------------------------------------------
     def prompt(self, name: str, **fmt: Any) -> str:
@@ -141,6 +148,33 @@ class Run:
         return openai.OpenAI(base_url=gateway_base_url(), api_key=os.environ.get("MEND_API_KEY", "mend"),
                              default_headers=self.headers(), http_client=self.http_client(), max_retries=0)
 
+    def async_http_client(self) -> httpx.AsyncClient:
+        """Async twin of http_client() (same run headers, trace context and budget guard)."""
+        hooks = self._hooks()
+
+        async def on_request(req: httpx.Request) -> None:
+            hooks["request"][0](req)
+
+        async def on_response(resp: httpx.Response) -> None:
+            hooks["response"][0](resp)
+
+        ev = {"request": [on_request], "response": [on_response]}
+        if settings().gateway_url == "embedded":
+            with _embedded_lock:
+                global _embedded_app
+                if _embedded_app is None:
+                    from mend.gateway.app import app
+                    _embedded_app = app
+            return httpx.AsyncClient(transport=httpx.ASGITransport(app=_embedded_app), base_url="http://mend-gateway",
+                                     event_hooks=ev, timeout=httpx.Timeout(300.0, connect=5.0))
+        return httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=5.0), event_hooks=ev)
+
+    def async_client(self):
+        """An AsyncOpenAI client through the gateway, for async agent frameworks (e.g. OpenAI Agents SDK)."""
+        import openai
+        return openai.AsyncOpenAI(base_url=gateway_base_url(), api_key=os.environ.get("MEND_API_KEY", "mend"),
+                                  default_headers=self.headers(), http_client=self.async_http_client(), max_retries=0)
+
     # ---- results --------------------------------------------------------------------
     def check(self, name: str, passed: bool, detail: str = "") -> bool:
         self.checks[name] = {"passed": bool(passed), "detail": str(detail)[:2000]}
@@ -167,15 +201,18 @@ def run(agent: str, task_type: str | None = None, *, task_id: str | None = None,
         source: str | None = None, version: str | None = None, arm: str | None = None,
         seed: str | None = None, max_steps: int | None = None, budget_usd: float | None = None,
         hint: str | None = None, run_id: str | None = None, reraise: bool = True,
-        resume: bool = False) -> Iterator[Run]:
+        resume: bool = False, dry_run: bool | None = None) -> Iterator[Run]:
     """One agent task = one run = one trace with an invoke_agent span.
 
     resume=True (used by mend.durable when a crashed workflow is recovered) continues the
     existing runs row with this run_id instead of inserting a new one: the row keeps its
     started_at, goes back to status "running", and latency is measured from the first start.
+
+    dry_run=True makes high-risk tools answer from their dry_run handler instead of running
+    (default: on for source="replay" or MEND_DRY_RUN=1; pass dry_run=False to force real tools).
     """
     r = Run(agent, task_type, task_id, task_input, source or os.environ.get("MEND_SOURCE", "real"),
-            version, arm, seed, max_steps, budget_usd, hint, run_id)
+            version, arm, seed, max_steps, budget_usd, hint, run_id, dry_run)
     started = db.now()
     t0 = time.perf_counter()
     with db.engine().begin() as c:
@@ -235,6 +272,22 @@ def run(agent: str, task_type: str | None = None, *, task_id: str | None = None,
             raise exc
 
 
+def _resolve_dry_run(flag: bool | None, source: str | None) -> bool:
+    if flag is not None:
+        return bool(flag)
+    env = os.environ.get("MEND_DRY_RUN", "").strip().lower()
+    if env in ("1", "true", "yes", "on"):
+        return True
+    return source == "replay"
+
+
+def _dry_run_stand_in(tname: str, call_args: dict) -> Callable[..., str]:
+    def stand_in(*_a: Any, **_k: Any) -> str:
+        return (f"[dry-run] {tname} was not executed (dry-run replay); it would have been called with "
+                f"{json.dumps(_jsonable(call_args), default=str)[:300]}")
+    return stand_in
+
+
 def _jsonable(x: Any) -> Any:
     if x is None:
         return None
@@ -246,11 +299,18 @@ def _jsonable(x: Any) -> Any:
 
 
 def tool(fn: Callable | None = None, *, name: str | None = None, risk: str = "low",
-         budget_usd: float | None = None, validator: Callable[..., dict] | None = None):
+         budget_usd: float | None = None, validator: Callable[..., dict] | None = None,
+         dry_run: Callable[..., Any] | None = None):
     """Wrap a tool: execute_tool span, guardrails, budget check, chaos faults, tool_calls row.
 
     validator(*args, **kwargs) -> {"check_name": bool} supplies preconditions that
     guardrails.yaml can require for high-risk tools (e.g. valid_order for refunds).
+
+    dry_run(*args, **kwargs) -> result: what a risk="high" tool returns instead of running when
+    the run is a dry run (shadow replay). Validator and guardrails still apply, so a replay
+    takes the same path as a live run; only the side effect is skipped. Without a handler a
+    generic "[dry-run] ... not executed" string is returned. The tool_calls row keeps status
+    "ok" and its output_preview starts with "[dry-run]".
     """
     def deco(f: Callable) -> Callable:
         tname = name or f.__name__
@@ -276,8 +336,16 @@ def tool(fn: Callable | None = None, *, name: str | None = None, risk: str = "lo
                     if budget_usd is not None and r.cost_usd > budget_usd:
                         raise BudgetExceeded(f"{tname}: run cost ${r.cost_usd:.4f} over tool budget ${budget_usd}")
                     checks = validator(*args, **kwargs) if validator else None
-                    guardrails.check_tool_call(r.version, tname, _jsonable(call_args) or {}, risk, checks)
-                    out, chaos_id = chaos.call_tool(r.agent, tname, f, args, kwargs)
+                    guardrails.check_tool_call(r.version, tname, _jsonable(call_args) or {}, risk, checks,
+                                               context=guardrails.ToolContext(agent=r.agent, task_input=r.task_input,
+                                                                              run_id=r.id, tool_index=r.tool_step))
+                    dry = r.dry_run and risk == "high"
+                    if dry:
+                        span.set_attribute("mend.dry_run", True)
+                        out, chaos_id = chaos.call_tool(r.agent, tname, dry_run or _dry_run_stand_in(tname, call_args),
+                                                        args, kwargs)
+                    else:
+                        out, chaos_id = chaos.call_tool(r.agent, tname, f, args, kwargs)
                     out, hits = guardrails.filter_tool_output(r.version, out)
                     if hits:
                         span.set_attribute("mend.guardrail.injection", len(hits))
@@ -295,13 +363,15 @@ def tool(fn: Callable | None = None, *, name: str | None = None, risk: str = "lo
                     if chaos_id:
                         span.set_attribute("mend.chaos.event_id", chaos_id)
                     preview = out if isinstance(out, str) else (json.dumps(out, default=str) if out is not None else None)
+                    if r.dry_run and risk == "high" and preview is not None and not preview.startswith("[dry-run]"):
+                        preview = "[dry-run] " + preview
                     with db.engine().begin() as c:
                         c.execute(schema.tool_calls.insert().values(
                             run_id=r.id, step=r.tool_step, tool=tname, args=_jsonable(call_args), status=status,
                             error=error, output_preview=(preview or "")[:2000] if preview is not None else None,
                             latency_ms=(time.perf_counter() - t0) * 1000, chaos_event_id=chaos_id,
                             created_at=db.now()))
-        wrapper.mend_tool = {"name": tname, "risk": risk}  # type: ignore[attr-defined]
+        wrapper.mend_tool = {"name": tname, "risk": risk, "dry_run": dry_run is not None}  # type: ignore[attr-defined]
         return wrapper
     return deco(fn) if fn is not None else deco
 

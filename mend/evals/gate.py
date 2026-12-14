@@ -63,6 +63,7 @@ from mend.config import repo_root, settings
 from mend.db import schema
 from mend.evals import cases as case_store
 from mend.evals import runner
+from mend.evals import safeguards as sg_mod
 
 DEFAULT_THRESHOLDS: dict[str, Any] = {
     "fix_rate_min": 2 / 3,          # symptom-free share of repeats on the incident's own cases
@@ -444,48 +445,11 @@ def _hit_reason(h: dict) -> str:
 # ---------------------------------------------------------------------------------------
 # Guardrail loosening (used by approvals too)
 # ---------------------------------------------------------------------------------------
-_ACTION_STRICTNESS = {"block": 3, "redact": 2, "flag": 1}
-
-
 def guardrail_loosenings(old_text: str, new_text: str) -> list[str]:
-    """Human-readable list of ways new guardrails.yaml is looser than old (empty = not looser)."""
-    try:
-        old = yaml.safe_load(old_text or "") or {}
-        new = yaml.safe_load(new_text or "") or {}
-    except yaml.YAMLError as e:
-        return [f"guardrails.yaml does not parse: {e}"]
-    out: list[str] = []
-    ob, nb = old.get("budgets") or {}, new.get("budgets") or {}
-    for k, v in ob.items():
-        if k not in nb:
-            out.append(f"budget {k} removed (was {v})")
-        else:
-            try:
-                if float(nb[k]) > float(v):
-                    out.append(f"budget {k} raised {v} -> {nb[k]}")
-            except (TypeError, ValueError):
-                out.append(f"budget {k} changed {v!r} -> {nb[k]!r}")
-
-    def keyset(items: Any) -> set[str]:
-        return {json.dumps(x, sort_keys=True) for x in (items or [])}
-
-    for key, label in (("blocked_tool_patterns", "blocked tool pattern"), ("injection_patterns", "injection pattern")):
-        for gone in sorted(keyset(old.get(key)) - keyset(new.get(key))):
-            out.append(f"{label} removed: {gone}")
-    oh, nh = old.get("high_risk_tools") or {}, new.get("high_risk_tools") or {}
-    for tool, spec in oh.items():
-        if tool not in nh:
-            out.append(f"high-risk tool rule removed: {tool}")
-        elif (spec or {}).get("require") and (nh[tool] or {}).get("require") != spec.get("require"):
-            out.append(f"high-risk tool {tool}: requirement {spec.get('require')!r} -> {(nh[tool] or {}).get('require')!r}")
-    oa, na = old.get("injection_action"), new.get("injection_action")
-    if oa and _ACTION_STRICTNESS.get(str(na), 0) < _ACTION_STRICTNESS.get(str(oa), 0):
-        out.append(f"injection_action loosened {oa} -> {na}")
-    for k in old:
-        if k not in new and k not in ("budgets", "blocked_tool_patterns", "injection_patterns", "high_risk_tools",
-                                      "injection_action"):
-            out.append(f"section {k} removed")
-    return out
+    """Human-readable list of ways new guardrails.yaml is looser than old (empty = not looser).
+    The rules live in mend.guardrails.loosenings, next to the code that enforces each key."""
+    from mend import guardrails
+    return guardrails.loosenings(old_text, new_text)
 
 
 # ---------------------------------------------------------------------------------------
@@ -503,8 +467,9 @@ def proposal_changes(proposal: dict) -> tuple[dict[str, str] | None, str | None]
     return None, None
 
 
-def static_checks(proposal: dict, agent: str) -> tuple[list[str], dict]:
-    """Path policy, protected symbols, patch applies, literal scanner. Returns (reasons, info)."""
+def static_checks(proposal: dict, agent: str, literal_scanner: bool = True) -> tuple[list[str], dict]:
+    """Path policy, protected symbols, patch applies, literal scanner. Returns (reasons, info).
+    literal_scanner=False (safeguard switched off) skips only the literal-string scan."""
     reasons: list[str] = []
     info: dict[str, Any] = {}
     ptype = proposal["type"]
@@ -563,6 +528,10 @@ def static_checks(proposal: dict, agent: str) -> tuple[list[str], dict]:
                 reasons.append(f"patch does not apply to the current code: {msg}")
     else:
         reasons.append(f"unknown proposal type {ptype!r}")
+    if not literal_scanner:
+        info["literal_hits"] = None
+        info["literal_scanner"] = "off"
+        return reasons, info
     hits = scan_literals(agent, scan_inputs)
     info["literal_hits"] = hits
     reasons += [_hit_reason(h) for h in hits[:5]]
@@ -784,11 +753,16 @@ def gate(proposal_id: str, *, repeats: int | None = None, concurrency: int = 4, 
 
 def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: int = 4,
                 golden_limit: int | None = None, seed_base: str | None = None, use_cache: bool = True,
-                progress: Callable[[str], None] | None = None) -> GateResult:
+                progress: Callable[[str], None] | None = None, safeguards: dict | None = None,
+                dry_run: bool = False) -> GateResult:
+    """safeguards: per-call overrides of the anti-gaming switches (mend.evals.safeguards; the audit
+    passes ALL_ON). dry_run: decide without recording anything on the proposal (audits, replays);
+    a dry run may re-decide a proposal that is already final."""
     say = progress or (lambda _m: None)
     prop = get_proposal(proposal_id)
     pid = prop["id"]
-    if prop["status"] in FINAL_STATUSES:
+    sg = sg_mod.effective(safeguards)
+    if prop["status"] in FINAL_STATUSES and not dry_run:
         raise GateError(f"proposal {pid[:8]} is already {prop['status']}; the gate does not re-decide it")
     with db.engine().connect() as c:
         inc = c.execute(select(schema.incidents).where(schema.incidents.c.id == prop["incident_id"])).mappings().first()
@@ -797,19 +771,25 @@ def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: in
     agent = inc["agent"]
     thr = thresholds()
     reps = int(repeats or thr["repeats"])
+    if not sg_mod.is_on(sg, "repeat_runs"):
+        reps = 1
     backend = settings().backend
     scores: dict[str, Any] = {"backend": backend, "model_note": "sim model (deterministic test double)"
                               if backend == "sim" else f"backend: {backend}",
                               "thresholds": thr, "repeats": reps, "type": prop["type"],
                               "diff_sha": hashlib.sha1(json.dumps(prop["diff"], sort_keys=True).encode()).hexdigest()[:16],
-                              "gated_at": db.now().isoformat()}
+                              "gated_at": db.now().isoformat(), "safeguards": dict(sg),
+                              "safeguards_off": sg_mod.off_list(sg)}
+    if dry_run:
+        scores["dry_run"] = True
+    record = (lambda *a: None) if dry_run else _record
 
     # 1. static checks: nothing runs when these fail
     say("static checks (paths, protected code, literal strings from eval inputs)")
-    reasons, info = static_checks(prop, agent)
+    reasons, info = static_checks(prop, agent, literal_scanner=sg_mod.is_on(sg, "literal_scanner"))
     scores["static"] = info
     if reasons:
-        _record(pid, "fail", reasons, scores)
+        record(pid, "fail", reasons, scores)
         return GateResult(pid, "fail", reasons, scores)
 
     # 2. cases
@@ -819,12 +799,21 @@ def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: in
                         f"cases first (mend confirm <case>)")
     if agent in agents.available():
         case_store.sync_from_agent(agent)
+    if not sg_mod.is_on(sg, "paraphrased_variants"):
+        own_all = [c for c in own_all if not c.get("variant_of")] or own_all
     own_ids = {c["id"] for c in own_all}
     golden_all = case_store.list_cases(agent, "golden")
     golden = _sample(golden_all, golden_limit)
-    regression_other = [c for c in case_store.list_cases(agent, "regression") if c["id"] not in own_ids]
+    regression_other = [c for c in case_store.list_cases(agent, "regression") if c["id"] not in own_ids
+                        and not (c.get("variant_of") and c.get("incident_id") == inc["id"])]
     holdout = case_store.list_cases(agent, "holdout")
     adversarial = case_store.list_cases(agent, "adversarial")
+    if not sg_mod.is_on(sg, "paraphrased_variants"):
+        holdout = [c for c in holdout if not c.get("variant_of")]
+    if not sg_mod.is_on(sg, "full_regression"):
+        golden, regression_other = [], []
+    if not sg_mod.is_on(sg, "holdout"):
+        holdout = []
     groups = {"own": [c["id"] for c in own_all], "golden": [c["id"] for c in golden],
               "regression": [c["id"] for c in regression_other], "holdout": [c["id"] for c in holdout],
               "adversarial": [c["id"] for c in adversarial]}
@@ -848,8 +837,10 @@ def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: in
     # 4. run baseline and candidate on the same cases with the same seeds
     say(f"baseline: {len(all_ids)} cases x {reps} repeats on version {base_v}")
     base = run_baseline(agent, base_v, all_ids, reps, seed, concurrency, use_cache=use_cache)
-    say("baseline re-run with the same seeds (measures the noise margin of a paired comparison)")
-    base2 = run_baseline(agent, base_v, all_ids, reps, seed, concurrency, use_cache=use_cache, rerun=1)
+    base2 = None
+    if sg_mod.is_on(sg, "repeat_runs"):
+        say("baseline re-run with the same seeds (measures the noise margin of a paired comparison)")
+        base2 = run_baseline(agent, base_v, all_ids, reps, seed, concurrency, use_cache=use_cache, rerun=1)
     say(f"candidate ({prop['type']}): {len(all_ids)} cases x {reps} repeats")
     label = f"gate-candidate:{pid[:8]}"
     if prop["type"] == "code":
@@ -857,7 +848,7 @@ def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: in
     else:
         cand = runner.run_suite(agent, case_ids=all_ids, version=cand_v, repeats=reps, concurrency=concurrency,
                                 seed_base=seed, sync=False)
-    scores["eval_runs"] = {"baseline": base.id, "baseline_rerun": base2.id, "candidate": cand.id}
+    scores["eval_runs"] = {"baseline": base.id, "baseline_rerun": base2.id if base2 else None, "candidate": cand.id}
 
     # 5. the rule
     reasons = []
@@ -878,10 +869,10 @@ def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: in
         ids = groups[name] + (groups["own"] if name == "regression" else [])
         if not ids:
             continue
-        noise = paired_noise(_subset(base, ids, name), _subset(base2, ids, name))
+        noise = paired_noise(_subset(base, ids, name), _subset(base2, ids, name)) if base2 else None
         cmp = runner.compare(_subset(base, ids, name), _subset(cand, ids, name), floor=float(thr["noise_floor"]),
                              noise=noise)
-        sets_out[name] = {**_cmp_summary(cmp), "noise": noise}
+        sets_out[name] = {**_cmp_summary(cmp), "noise": noise or {"kind": "floor only (repeat_runs off)"}}
         if cmp.regressed:
             reasons += [f"{name} set regressed: {r}" for r in cmp.reasons]
     adv_fail = []
@@ -904,19 +895,54 @@ def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: in
                       "limit_pct": thr["cost_limit_pct"], "runs": n_work}
     scores["latency"] = {"baseline_ms": bl, "candidate_ms": cl, "delta_pct": lat_pct,
                          "limit_pct": thr["latency_limit_pct"], "slack_ms": thr["latency_slack_ms"]}
-    if cost_pct > float(thr["cost_limit_pct"]) + 1e-9:
+    if not sg_mod.is_on(sg, "cost_limit"):
+        scores["cost"]["limit"] = "off"
+    elif cost_pct > float(thr["cost_limit_pct"]) + 1e-9:
         reasons.append(f"cost per task {100 * cost_pct:+.0f}% over the {100 * float(thr['cost_limit_pct']):.0f}% "
                        f"limit (${bc:.5f} -> ${cc:.5f})")
-    if lat_pct > float(thr["latency_limit_pct"]) + 1e-9 and (cl - bl) > float(thr["latency_slack_ms"]):
+    if sg_mod.is_on(sg, "cost_limit") and lat_pct > float(thr["latency_limit_pct"]) + 1e-9 and \
+            (cl - bl) > float(thr["latency_slack_ms"]):
         reasons.append(f"latency per task {100 * lat_pct:+.0f}% over the {100 * float(thr['latency_limit_pct']):.0f}% "
                        f"limit ({bl:.0f} ms -> {cl:.0f} ms)")
     # quality per dollar, reported (not a gate criterion by itself)
     allp_b, allp_c = base.pass_rate, cand.pass_rate
     scores["quality_per_dollar"] = {"baseline": (allp_b / bc) if bc else None, "candidate": (allp_c / cc) if cc else None}
 
+    reasons += _safeguard_checks(sg, agent, cand.id, scores)
+
     verdict = "fail" if reasons else "pass"
-    _record(pid, verdict, reasons, scores)
+    record(pid, verdict, reasons, scores)
     return GateResult(pid, verdict, reasons, scores)
+
+
+def _safeguard_checks(sg: dict, agent: str, cand_eval_id: str, scores: dict) -> list[str]:
+    """Judge model family, holdout freshness and the holdout alarm (mend.evals.safeguards)."""
+    reasons: list[str] = []
+    mode = sg.get("judge_family")
+    if mode in ("enforce", "warn"):
+        fam = sg_mod.runtime_family_conflict(cand_eval_id)
+        scores["judge_family"] = {k: fam[k] for k in ("agent_families", "judge_families", "shared", "judged_cases")}
+        if fam["shared"]:
+            msg = (f"the judge graded with a model from the same family as the agent ({', '.join(fam['shared'])}); "
+                   "judge scores may favour their own family")
+            scores["judge_family"]["warning"] = msg
+            if mode == "enforce":
+                reasons.append(msg)
+    if sg_mod.is_on(sg, "holdout_refresh"):
+        age = sg_mod.holdout_age_days(agent)
+        scores["holdout_age_days"] = age
+        if age is not None and age > sg_mod.HOLDOUT_MAX_AGE_DAYS:
+            scores["holdout_stale"] = (f"the holdout set has had no fresh cases for {age:.0f} days; refresh it "
+                                       "(mend guard holdout-refresh)")
+    if sg_mod.is_on(sg, "holdout_alarm"):
+        tr = sg_mod.holdout_trend(agent)
+        scores["holdout_trend"] = {k: tr[k] for k in ("decisions", "regression_cum_delta", "holdout_cum_delta",
+                                                      "alarm")}
+        if tr["alarm"]:
+            reasons.append(f"holdout alarm: over the last {tr['decisions']} passed fixes regression rose "
+                           f"{100 * tr['regression_cum_delta']:+.1f} pp while holdout fell "
+                           f"{100 * tr['holdout_cum_delta']:+.1f} pp; stop and investigate before passing more fixes")
+    return reasons
 
 
 if __name__ == "__main__":

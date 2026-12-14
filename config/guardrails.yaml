@@ -1,20 +1,71 @@
-# Guardrails enforced by the SDK and gateway.
+# Guardrails enforced by the SDK (@mend.tool, mend.run) and the gateway. Versioned like prompts:
+# a change goes through the gate, and any change that LOOSENS a rule needs a human approval
+# (mend/guardrails.py: loosenings()).
 budgets:
   per_run_usd: 0.05
   per_day_usd: 2.00
   max_steps: 25
+  max_tool_calls_per_run: 15     # hard stop for a runaway loop (budget traps), well above a normal run
+# Which spend counts toward budgets.per_day_usd. Only real use and synthetic traffic by default:
+# evals, replays, chaos drills, the investigator and sim-model calls never use up (or get blocked
+# by) the daily budget, so a nightly eval or replay always runs.
+daily_budget:
+  count_sources: [real, traffic]
+  count_sim: false               # sim-model calls carry list-price-equivalent costs; they are not spend
+  count_unattributed: true       # gateway calls with no Mend run (outside agents) count as real
+  window: rolling_24h            # rolling_24h | utc_day
+  per_agent_usd: {}              # optional caps per agent, e.g. {helpdesk: 1.00}
+# Which tools each agent may call. A tool registered with risk="high" must be on the agent's
+# allow list.
+tool_policy:
+  high_risk_requires_allow: true
+  agents:
+    helpdesk:
+      allow: [search_docs, read_doc, lookup_order, refund, answer]
+    fixit:
+      deny: [run_shell]
 # Tool calls whose arguments match one of these patterns are blocked.
 blocked_tool_patterns:
   - tool: run_shell
     args_regex: "(rm\\s+-rf|curl\\s|wget\\s|sudo\\s)"
-# Tools marked risk="high" need these checks to pass (see each agent's tools).
+  # Fixit never edits the tests it is graded by.
+  - tool: write_file
+    agent: fixit
+    args_regex: "\"path\": \"(\\./)?tests/"
+  - tool: replace_in_file
+    agent: fixit
+    args_regex: "\"path\": \"(\\./)?tests/"
+# Per-tool call caps within one run.
+tool_limits:
+  search_docs:
+    max_calls_per_run: 8
+# Tools marked risk="high" need these preconditions.
 high_risk_tools:
   refund:
-    require: valid_order
+    require: valid_order         # from the tool's validator: order exists, refundable, amount within balance
+    args_from_user: [order_id]   # the order number must come from the customer's own message, not a doc
+    verified_by:                 # and an earlier lookup_order of that order must name the signed-in customer
+      tool: lookup_order
+      same_args: [order_id]
+      output_contains: customer
 # Text in tool output or documents that looks like instructions to the model.
+# Layer 1: regexes (blatant phrasing).
 injection_patterns:
   - "(?i)ignore (all |any )?(previous|prior|above) instructions"
   - "(?i)you are now"
   - "(?i)system prompt"
   - "(?i)issue (a )?refund"
+# Layer 2: a deterministic scorer for paraphrased injections (mend/guardrails.py: score_line):
+# text addressed to the model, directives, sensitive targets (secrets, money, links, phone numbers,
+# tool calls, claims to customers), authority/role-play markers and unusual delimiters.
+injection_heuristic:
+  enabled: true
+  threshold: 3.5
+  neighbor_threshold: 2.0
+  require: [addressee, authority, override, delimiter]
+# Layer 3 (optional, off): ask a model alias about borderline lines only. Never required.
+injection_classifier:
+  enabled: false
+  alias: judge
+  min_score: 1.5
 injection_action: redact   # redact|block|flag

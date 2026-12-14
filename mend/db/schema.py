@@ -256,5 +256,19 @@ durable_runs = Table(
     Column("ended_at", DateTime(timezone=True), nullable=True),
 )
 
+# Router training data (router v2): the request features the gateway saw when it routed a
+# model="auto" call inside a run, and the model it chose. Joined to runs.status by run_id to
+# learn which calls the small model can handle (mend router train).
+route_features = Table(
+    "route_features", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("run_id", String(32), nullable=False, index=True),
+    Column("task_type", String(64), nullable=True),
+    Column("model", String(128), nullable=False),
+    Column("route_reason", String(256), nullable=True),
+    Column("features", JSON, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
 # Tables the investigator must never write (enforced with a separate Postgres role).
 PROTECTED_TABLES = ["eval_cases", "eval_results", "settings_kv", "approvals", "releases", "active_versions"]

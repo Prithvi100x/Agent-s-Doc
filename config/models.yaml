@@ -11,8 +11,9 @@ aliases:
   big:
     chain: [groq/openai/gpt-oss-120b, cerebras/gpt-oss-120b, ollama/qwen3:8b, sim/big]
   judge:
-    # A different model family from the agents' models, so the judge never grades its own family.
-    chain: [gemini/gemini-2.5-flash, github/openai/gpt-4.1-mini, ollama/gemma3:4b, sim/judge]
+    # A different model family (Google Gemini/Gemma) from the agents' models (Qwen, gpt-oss),
+    # so the judge never grades its own family's work.
+    chain: [gemini/gemini-2.5-flash, ollama/gemma3:4b, sim/judge]
   investigator:
     chain: [groq/openai/gpt-oss-120b, cerebras/gpt-oss-120b, ollama/qwen3:8b, sim/investigator]
 
@@ -49,5 +50,6 @@ providers:
 sim_policies:
   - examples.fixit.sim_policy
   - examples.helpdesk.sim_policy
+  - examples.oss_agent.sim_policy
   - mend.evals.sim_judge
   - mend.investigator.sim_policy

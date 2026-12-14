@@ -225,16 +225,30 @@ def build() -> dict:
 
     # ---- releases -----------------------------------------------------------------------------
     L.row("Canary vs baseline")
+    # Same evidence as the release controller (mend/release/controller.py): runs of the release's
+    # agent on its baseline/candidate version, started while the release was active, eval excluded;
+    # live arms baseline/canary plus the shadow-replay arms.
     L.add(timeseries("Failure rate: canary vs baseline", [sql(
-        f"SELECT $__timeGroupAlias(started_at, '${{bucket}}'), arm AS metric, "
-        f"avg(CASE WHEN status <> 'success' THEN 1.0 ELSE 0.0 END) AS value "
-        f"FROM runs WHERE $__timeFilter(started_at) AND {FINISHED} AND arm IN ('baseline', 'canary') "
-        f"AND {rf} GROUP BY 1, 2 ORDER BY 1")], unit="percentunit", max_=1,
-        desc="Runs split by runs.arm while a release is in progress.",
+        f"SELECT $__timeGroupAlias(r.started_at, '${{bucket}}'), r.arm AS metric, "
+        f"avg(CASE WHEN r.status <> 'success' THEN 1.0 ELSE 0.0 END) AS value "
+        f"FROM runs r JOIN releases rel ON rel.agent = r.agent "
+        f"AND r.version IN (rel.baseline_version, rel.candidate_version) AND r.started_at >= rel.created_at "
+        f"AND (rel.status = 'active' OR r.started_at <= rel.updated_at) "
+        f"WHERE $__timeFilter(r.started_at) AND r.status IN ('success', 'failed', 'error') "
+        f"AND r.arm IN ('baseline', 'canary', 'shadow-baseline', 'shadow-canary') AND r.source <> 'eval' "
+        f"AND {run_filter('r')} GROUP BY 1, 2 ORDER BY 1")], unit="percentunit", max_=1,
+        desc="Failure rate by runs.arm while a release is in progress (what `mend release tick` compares): "
+             "live baseline vs canary, and the shadow replay of recent tasks on both versions.",
         overrides=[{"matcher": {"id": "byName", "options": "canary"},
                     "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "purple"}}]},
                    {"matcher": {"id": "byName", "options": "baseline"},
-                    "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}]),
+                    "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]},
+                   {"matcher": {"id": "byName", "options": "shadow-canary"},
+                    "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "light-purple"}},
+                                   {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [10, 10]}}]},
+                   {"matcher": {"id": "byName", "options": "shadow-baseline"},
+                    "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "light-blue"}},
+                                   {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [10, 10]}}]}]),
         12, 8)
     L.add(table("Releases", sql(
         "SELECT created_at AS started, agent, status, canary_percent / 100.0 AS canary_share, "

@@ -19,6 +19,7 @@ import json
 import os
 import random
 import re
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -78,21 +79,29 @@ def policy(name: str):
     return deco
 
 
+_load_lock = threading.Lock()
+
+
 def _load_policies() -> None:
     global _loaded
     if _loaded:
         return
-    _loaded = True
-    try:
-        from mend.llm import load_models_config
-        mods = load_models_config().get("sim_policies") or []
-    except Exception:
-        mods = []
-    for m in mods:
+    # Concurrent first calls (eval threads) must wait until every policy is registered;
+    # otherwise they would get the generic policy.
+    with _load_lock:
+        if _loaded:
+            return
         try:
-            importlib.import_module(m)
-        except ImportError:
-            pass
+            from mend.llm import load_models_config
+            mods = load_models_config().get("sim_policies") or []
+        except Exception:
+            mods = []
+        for m in mods:
+            try:
+                importlib.import_module(m)
+            except ImportError:
+                pass
+        _loaded = True
 
 
 def tool_call(name: str, args: dict) -> dict:

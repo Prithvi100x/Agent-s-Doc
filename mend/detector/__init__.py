@@ -130,7 +130,9 @@ def scan(since: datetime | str | None = None, *, until: datetime | None = None,
              .order_by(R.c.ended_at))
         if until is not None:
             q = q.where(R.c.ended_at <= until)
-        runs = [dict(r) for r in c.execute(q).mappings()]
+        # Shadow-replay runs test an unreleased candidate: their failures belong to the release
+        # controller's verdict, not to production incidents.
+        runs = [dict(r) for r in c.execute(q).mappings() if not str(r["arm"] or "").startswith("shadow")]
         if not runs:
             return res
         ids = [r["id"] for r in runs]
