@@ -19,7 +19,6 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from opentelemetry import trace
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
-from sqlalchemy import func, select
 from starlette.concurrency import run_in_threadpool
 
 from agentsdoc import chaos, db, guardrails, llm, release, versioning
@@ -100,14 +99,6 @@ def _models_cfg() -> dict:
         hit = (stamp, llm.load_models_config())
         _MODELS_CACHE[str(path)] = hit
     return hit[1]
-
-
-def _day_spend() -> float:
-    start = db.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    with db.engine().connect() as c:
-        v = c.execute(select(func.coalesce(func.sum(schema.llm_calls.c.cost_usd), 0.0))
-                      .where(schema.llm_calls.c.created_at >= start)).scalar()
-    return float(v or 0)
 
 
 def _record_call(row: dict, feats: dict | None) -> None:
@@ -240,8 +231,9 @@ async def chat(request: Request):
 
 
 def main() -> None:  # pragma: no cover
-    import uvicorn
     import os
+
+    import uvicorn
     uvicorn.run(app, host=os.environ.get("AGENTSDOC_GATEWAY_HOST", "127.0.0.1"),
                 port=int(os.environ.get("AGENTSDOC_GATEWAY_PORT", "8787")), log_level="warning")
 

@@ -36,7 +36,7 @@ def parse_answer(text: str | None) -> float | None:
 
 
 def fetched(run_id: str) -> set[tuple[str, str]]:
-    """(category, month) pairs this run read successfully with get_spending, from Agent’s Doc's tool_calls table."""
+    """(category, month) pairs this run read successfully with get_spending, from the platform's tool_calls table."""
     t = schema.tool_calls
     with db.engine().connect() as c:
         rows = c.execute(select(t.c.args).where(t.c.run_id == run_id, t.c.tool == "get_spending",

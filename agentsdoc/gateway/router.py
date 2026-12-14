@@ -5,7 +5,22 @@ results) plugs in through the optional `classifier` key in routing.yaml.
 """
 from __future__ import annotations
 
+import logging
+import threading
 from typing import Any
+
+log = logging.getLogger(__name__)
+_warned: set[str] = set()
+_warned_lock = threading.Lock()
+
+
+def _warn_once(key: str, msg: str) -> None:
+    """Log a warning the first time `key` is seen in this process (the router runs on every call)."""
+    with _warned_lock:
+        if key in _warned:
+            return
+        _warned.add(key)
+    log.warning(msg)
 
 
 def _match(when: dict, task_type: str | None, f: dict) -> bool:
@@ -38,8 +53,10 @@ def route(task_type: str | None, features: dict[str, Any], cfg: dict[str, Any]) 
             alias = router_v2.predict(clf, task_type, features)
             if alias:
                 return alias, "classifier"
-        except Exception:
-            pass
+        except Exception as e:  # noqa: BLE001 - a broken classifier must not break routing; fall back to v1
+            _warn_once(f"{type(e).__name__}:{e}",
+                       f"router v2 classifier failed ({type(e).__name__}: {e}); falling back to the v1 rules "
+                       "(task_types/default in routing.yaml). Logged once per distinct error.")
     by_type = (cfg.get("task_types") or {}).get(task_type or "")
     if by_type:
         return by_type, f"task_type:{task_type}"

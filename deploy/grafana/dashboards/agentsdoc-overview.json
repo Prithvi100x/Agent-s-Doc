@@ -119,7 +119,7 @@
         "includeAll": true,
         "allValue": "'__all__'",
         "query": "real,traffic,eval,replay,chaos",
-        "description": "real = organic use; traffic = generated demo traffic; eval/replay/chaos = Agent's Doc's own eval runs, shadow replays and fault drills.",
+        "description": "real = organic use; traffic = generated demo traffic; eval/replay/chaos = the platform's own eval runs, shadow replays and fault drills.",
         "current": {
           "selected": true,
           "text": [
@@ -151,7 +151,7 @@
       "title": "About this data",
       "options": {
         "mode": "markdown",
-        "content": "**Agent's Doc overview.** Runs, failures, cost and latency of the agents Agent's Doc watches, read straight from the\nAgent's Doc database (Postgres), plus gateway metrics from Prometheus and traces in Tempo.\n\n**Demo traffic is generated.** Rows with `source = traffic` come from Agent's Doc's traffic generator\n(scheduled synthetic tasks), `eval` from eval runs, `replay` from shadow replays and `chaos` from\nfault-injection drills; only `real` is organic use. Use the **source** filter above to include or exclude\nthem. When the gateway runs with `AGENTSDOC_BACKEND=sim`, answers come from the *sim* test-double model, not a\nreal LLM: the \"Sim share\" tile shows how much of the data that is. Costs for local models\nare list-price equivalents, not money spent.\n\nRed bands on time charts are chaos events (injected faults)."
+        "content": "**Agent's Doc overview.** Runs, failures, cost and latency of the agents Agent's Doc watches, read straight from the\nAgent's Doc database (Postgres), plus gateway metrics from Prometheus and traces in Tempo.\n\n**Demo traffic is generated.** Rows with `source = traffic` come from the platform's traffic generator\n(scheduled synthetic tasks), `eval` from eval runs, `replay` from shadow replays and `chaos` from\nfault-injection drills; only `real` is organic use. Use the **source** filter above to include or exclude\nthem. When the gateway runs with `AGENTSDOC_BACKEND=sim`, answers come from the *sim* test-double model, not a\nreal LLM: the \"Sim share\" tile shows how much of the data that is. Costs for local models\nare list-price equivalents, not money spent.\n\nRed bands on time charts are chaos events (injected faults)."
       },
       "id": 1,
       "gridPos": {

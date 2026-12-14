@@ -4,7 +4,7 @@ This is the "bring your own framework" example: the agent is ordinary Agents SDK
 (Agent + function_tool + Runner). Adding Agent's Doc takes three small changes, marked [AGENTSDOC] below:
 
   1. the SDK's OpenAI client points at the Agent's Doc gateway (run.async_client() = AsyncOpenAI with
-     base_url=<gateway>/v1 and the run headers), and the model name is "auto" so Agent's Doc's router
+     base_url=<gateway>/v1 and the run headers), and the model name is "auto" so the platform's router
      picks small or big per call;
   2. each tool function is also wrapped with @agentsdoc.tool (spans, tool_calls rows, chaos, guardrails);
   3. the task runs inside `with agentsdoc.run(...)`, which records the run and its program checks.
@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 from typing import Any
 
 try:
@@ -43,6 +42,9 @@ except ImportError as e:  # the registry (agentsdoc.agents.available) skips this
 from sqlalchemy import select
 
 import agentsdoc
+from agentsdoc import db
+from agentsdoc.db import schema
+from agentsdoc.llm.text import strip_think
 from examples.oss_agent.grading import ANSWER_RE, NUMBER_RE, fetched, grade, parse_answer  # noqa: F401
 from examples.oss_agent.ledger import (  # noqa: F401
     BUDGETS,
@@ -53,9 +55,6 @@ from examples.oss_agent.ledger import (  # noqa: F401
     safe_eval,
     spending,
 )
-from agentsdoc import db
-from agentsdoc.db import schema
-from agentsdoc.llm.text import strip_think
 
 AGENT = "oss"
 MAX_TURNS = 12

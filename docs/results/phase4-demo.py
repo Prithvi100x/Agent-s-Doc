@@ -2,7 +2,7 @@
 
 Runs the real `agentsdoc` CLI commands in order and writes a Markdown run log:
 
-    python docs/results/phase4-demo.py --out docs/results/phase4-rollback.log.md
+    python docs/results/phase4-demo.py --out docs/results/phase4-rollback.md
 
 Parts:
   1. The Phase 3 chain, short: chaos -> traffic -> detect -> learn -> confirm -> investigate ->
@@ -40,7 +40,7 @@ def make_bad_config(src: Path, dst: Path) -> None:
         shutil.rmtree(dst)
     shutil.copytree(src, dst)
     p = dst / "prompts" / "fixit" / "system.md"
-    lines = [ln for ln in p.read_text().splitlines(True) if not re.search(r"run the tests", ln, re.I)]
+    lines = [ln for ln in p.read_text().splitlines(True) if not re.search(r"run the tests", ln, re.IGNORECASE)]
     p.write_text("".join(lines))
 
 

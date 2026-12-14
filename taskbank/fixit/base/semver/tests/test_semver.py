@@ -1,5 +1,4 @@
 import pytest
-
 from semver import bump, compare, latest, parse, satisfies
 
 

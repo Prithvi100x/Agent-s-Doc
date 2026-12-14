@@ -30,9 +30,6 @@ export AGENTSDOC_DB_URL=postgresql+psycopg://agentsdoc:agentsdoc@localhost:55432
        AGENTSDOC_TRACING=0 AGENTSDOC_SIM_DELAY=0 AGENTSDOC_DURABLE_DIR=/tmp/pgdemo-state
 ```
 
-(This sandbox has no `agentsdoc` script in the venv, so these commands use `python -m agentsdoc.cli.main` for
-`agentsdoc`. On the Mac, type `agentsdoc durable ...`.)
-
 ### 1. Start a task and kill -9 it after 3 tool calls
 
 `--pause-after-tools 3` is a demo aid. Once 3 tool calls have run and been checkpointed, the process

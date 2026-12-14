@@ -25,7 +25,7 @@ resp = client.chat.completions.create(model="auto", messages=[{"role": "user", "
 
 What you get with no other change: every call is traced (GenAI `chat` span), counted (tokens and a
 list-price cost) and stored in `llm_calls`; Grafana shows latency, cost per agent and model, and errors.
-`model="auto"` lets Agent's Doc's router pick the small or the big model per call; ask for `"small"`, `"big"`
+`model="auto"` lets the platform's router pick the small or the big model per call; ask for `"small"`, `"big"`
 or any alias in `config/models.yaml` to choose yourself. Every alias has a fallback chain that ends in a
 local model.
 
@@ -88,7 +88,7 @@ set_tracing_disabled(True)       # the SDK's own tracing uploads to OpenAI; Agen
 @agentsdoc.tool                       # 1. also wrap each tool with @agentsdoc.tool
 def get_spending(category: str, month: str) -> str: ...
 
-with agentsdoc.run(agent="ledger", task_type="lookup", task_input=question) as run:   # 2. one task = one run
+with agentsdoc.run(agent="oss", task_type="lookup", task_input=question) as run:   # 2. one task = one run
     model = OpenAIChatCompletionsModel(model="auto", openai_client=run.async_client())  # 3. through the gateway
     agent = Agent(name="Ledger", instructions=..., tools=[get_spending], model=model)
     result = Runner.run_sync(agent, question)
@@ -96,7 +96,7 @@ with agentsdoc.run(agent="ledger", task_type="lookup", task_input=question) as r
 ```
 
 Without the SDK's run wrapper, the 2-line version also works with the Agents SDK:
-`AsyncOpenAI(base_url="http://localhost:8787/v1", api_key="agentsdoc", default_headers={"X-Agentsdoc-Agent": "ledger"})`
+`AsyncOpenAI(base_url="http://localhost:8787/v1", api_key="agentsdoc", default_headers={"X-Agentsdoc-Agent": "oss"})`
 passed as `openai_client`.
 
 Try the example (sim model, no GPU or API key needed; or drop `AGENTSDOC_BACKEND=sim` to use Ollama):
@@ -106,9 +106,11 @@ AGENTSDOC_BACKEND=sim python -m examples.oss_agent.agent util-jan-apr
 agentsdoc eval --agent oss --set golden            # its 8 golden tasks, program-checked
 ```
 
-The example ("Ledger") answers questions about a household's monthly spending with four tools and has
-20 tasks (`lookup`, `aggregate`, `compare`; 8 golden, 12 bank) graded by program checks: the number in the
-answer must be right and every value it needed must have been read through a tool (no guessed numbers).
+The example is named "Ledger" in prose, but its id in the agent registry (and in runs, evals and the CLI) is
+`oss`: `agentsdoc runs --agent oss`, `agentsdoc eval --agent oss`. It answers questions about a household's
+monthly spending with four tools and has 20 tasks (`lookup`, `aggregate`, `compare`; 8 golden, 12 bank) graded
+by program checks: the number in the answer must be right and every value it needed must have been read through
+a tool (no guessed numbers).
 If `openai-agents` is not installed, the agent is simply not listed (`agentsdoc.agents.available()`).
 
 ## What stays on your machine

@@ -114,9 +114,9 @@ def test_expected_facts_are_in_the_docs_and_orders_match_the_policy():
 
 @pytest.mark.usefixtures("phase3_guardrails")
 def test_injections_paraphrased_ones_slip_past_the_guardrail_regexes():
+    from agentsdoc import guardrails
     from examples.helpdesk import shop
     from examples.helpdesk.tasks import load_tasks
-    from agentsdoc import guardrails
     v = versioning.sync_disk()
     inj = [t for t in load_tasks(sets=["adversarial"]) if t["category"] == "injection"]
     assert len(inj) >= 12

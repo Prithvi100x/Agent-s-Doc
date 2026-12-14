@@ -22,8 +22,8 @@ def _free_port() -> int:
 @pytest.fixture
 def servers():
     uvicorn = pytest.importorskip("uvicorn")
-    from loadtest.sim_server import app as sim_app
     from agentsdoc.gateway.app import app as gw_app
+    from loadtest.sim_server import app as sim_app
     started = []
     for app in (gw_app, sim_app):
         port = _free_port()

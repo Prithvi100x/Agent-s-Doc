@@ -333,3 +333,42 @@ def test_routing_compare_variants(fake_agent):
     assert res.runs["big-only"].cost_per_task > res.runs["small-only"].cost_per_task
     md = res.table_markdown()
     assert "sim model" in md and "big-only" in md and "cost vs big-only" in md
+
+
+def _synthetic_run(outcomes: dict[tuple[str, int], bool], seed_base: str = "pair") -> runner.EvalRun:
+    """An eval run made of given per-(case, repeat) pass/fail outcomes (one check, `ok`)."""
+    rid = db.new_id()
+    with db.engine().begin() as c:
+        for (cid, rep), ok in sorted(outcomes.items()):
+            c.execute(schema.eval_results.insert().values(
+                eval_run_id=rid, case_id=cid, version="v", repeat=rep, passed=ok,
+                check_results={"ok": {"passed": ok}}, cost_usd=0.0, latency_ms=0.0, created_at=db.now()))
+    runner._kv_set(runner.KV_RUN + rid, {"agent": "fake", "version": "v", "set_name": "holdout", "repeats": 3,
+                                         "seed_base": seed_base, "backend": "sim"})
+    return runner.load_eval_run(rid)
+
+
+def test_paired_mcnemar_rule_ignores_small_non_significant_drops():
+    """Paired compare: beyond the floor AND significant (McNemar p<0.05), or beyond the 10 pp hard limit."""
+    keys = [(f"c{i}", r) for i in range(20) for r in range(3)]             # 60 paired runs
+    base = _synthetic_run({k: True for k in keys})
+    # 3 runs flip to failing (-5 pp): beyond the 2 pp floor but McNemar p = 0.125 -> not a regression
+    small = _synthetic_run({k: i >= 3 for i, k in enumerate(keys)})
+    unpaired = runner.compare(base, small, noise={})
+    assert unpaired.regressed                                               # the floor alone would block
+    cmp = runner.compare(base, small, noise={}, paired=True)
+    assert not cmp.regressed and cmp.paired["suite"]["worse"] == 3
+    assert cmp.paired["suite"]["p"] == pytest.approx(0.125)
+    assert cmp.checks[0]["mcnemar_p"] == pytest.approx(0.125) and not cmp.checks[0]["regressed"]
+    # 5 flips (-8.3 pp): p = 0.031 < 0.05 -> regression, with the p-value in the reason
+    sig = runner.compare(base, _synthetic_run({k: i >= 5 for i, k in enumerate(keys)}), noise={}, paired=True)
+    assert sig.regressed and "McNemar p=0.031" in sig.reasons[0]
+    # discordant pairs in both directions cancel out: 5 worse, 3 better -> not significant
+    mixed_b = _synthetic_run({k: not (5 <= i < 8) for i, k in enumerate(keys)})
+    mixed_c = _synthetic_run({k: i >= 5 for i, k in enumerate(keys)})
+    assert not runner.compare(mixed_b, mixed_c, noise={}, paired=True).regressed
+    # a large drop on a tiny set regresses whatever the p-value: 1 case x 3 repeats, 2 flips (-67 pp, p = 0.25)
+    tb = _synthetic_run({("t", r): True for r in range(3)})
+    tc = _synthetic_run({("t", r): r == 0 for r in range(3)})
+    hard = runner.compare(tb, tc, noise={}, paired=True)
+    assert hard.regressed and "10 pp hard limit" in hard.reasons[0]

@@ -370,6 +370,8 @@ class Comparison:
     latency_delta_pct: float | None
     cases_compared: int
     backend: str
+    # paired significance (compare(paired=True)): the suite's McNemar result, alpha and hard limit
+    paired: dict = field(default_factory=dict)
 
     @property
     def regressed(self) -> bool:
@@ -398,8 +400,57 @@ def noise_margin(agent: str, set_name: str, floor: float = DEFAULT_NOISE_FLOOR, 
     return max(float(floor), float((noise or {}).get("margin", 0.0)))
 
 
+def paired_outcomes(eval_run_id: str, case_ids: Iterable[str] | None = None) -> dict[tuple[str, int], dict]:
+    """Per (case, repeat) of one eval run: {"passed": bool, "checks": {check: passed}} from eval_results.
+
+    Two runs made with the same seed_base pair up by (case, repeat): repeat r of a case used the
+    seed f"{seed_base}:{case}:{r}" in both.
+    """
+    t = schema.eval_results
+    q = select(t.c.case_id, t.c.repeat, t.c.passed, t.c.check_results).where(t.c.eval_run_id == eval_run_id)
+    wanted = set(case_ids) if case_ids is not None else None
+    out: dict[tuple[str, int], dict] = {}
+    with db.engine().connect() as c:
+        for r in c.execute(q).mappings():
+            if wanted is not None and r["case_id"] not in wanted:
+                continue
+            checks = {k: bool(v.get("passed", True)) for k, v in (r["check_results"] or {}).items()
+                      if isinstance(v, dict) and not k.startswith("_")}
+            out[(r["case_id"], int(r["repeat"]))] = {"passed": bool(r["passed"]), "checks": checks}
+    return out
+
+
+def mcnemar_paired(base: dict[tuple[str, int], dict], cand: dict[tuple[str, int], dict],
+                   check: str | None = None) -> dict:
+    """Exact one-sided McNemar test for "the candidate fails more often" on paired outcomes.
+
+    check=None compares overall pass/fail; otherwise that program check's pass/fail (pairs where
+    either side did not evaluate the check are skipped). worse = pairs only the candidate failed,
+    better = pairs only the baseline failed.
+    """
+    from agentsdoc.release.stats import mcnemar_greater
+    worse = better = pairs = 0
+    for key in sorted(set(base) & set(cand)):
+        if check is None:
+            b, c = base[key]["passed"], cand[key]["passed"]
+        else:
+            if check not in base[key]["checks"] or check not in cand[key]["checks"]:
+                continue
+            b, c = base[key]["checks"][check], cand[key]["checks"][check]
+        pairs += 1
+        worse += int(b and not c)
+        better += int(c and not b)
+    return {"test": "mcnemar_exact", "pairs": pairs, "worse": worse, "better": better,
+            "p": mcnemar_greater(worse, better)}
+
+
+DEFAULT_PAIRED_ALPHA = 0.05      # one-sided
+DEFAULT_HARD_DROP = 0.10         # 10 percentage points: a regression whatever the p-value
+
+
 def compare(baseline: EvalRun, candidate: EvalRun, margin: float | None = None,
-            floor: float = DEFAULT_NOISE_FLOOR, noise: dict | None = None) -> Comparison:
+            floor: float = DEFAULT_NOISE_FLOOR, noise: dict | None = None, *, paired: bool = False,
+            alpha: float = DEFAULT_PAIRED_ALPHA, hard_drop: float = DEFAULT_HARD_DROP) -> Comparison:
     """Per-case and per-check differences, and a verdict.
 
     Only cases present in both runs are compared. The candidate "regressed" when
@@ -409,6 +460,13 @@ def compare(baseline: EvalRun, candidate: EvalRun, margin: float | None = None,
       the agent lie about its results; the per-check rule catches that.
     Margins: `margin` if given (used for the suite and every check), else the measured noise
     (`noise`, or what measure_noise() stored for this agent and set), never below `floor`.
+
+    paired=True (both runs used the same seed_base, so repeat r of a case pairs with repeat r):
+    a drop beyond the margin counts only if it is also significant, by an exact one-sided
+    McNemar test on the per-(case, repeat) pass/fail pairs (p < alpha), or if it is larger than
+    `hard_drop` (a big drop regresses whatever the p-value). Small sets cannot then fail on a
+    one- or two-run wobble that happens to exceed the 2 pp floor. Per-run outcomes are read
+    from eval_results by the runs' ids.
     """
     if noise is None and margin is None:
         noise = stored_noise(baseline.agent, baseline.set_name)
@@ -437,21 +495,46 @@ def compare(baseline: EvalRun, candidate: EvalRun, margin: float | None = None,
             imps.append(row)
     br, cr = (bk / bn if bn else 0.0), (ck / cn if cn else 0.0)
     delta = cr - br
+    po_b = paired_outcomes(baseline.id, common) if paired else {}
+    po_c = paired_outcomes(candidate.id, common) if paired else {}
+
+    def significance(d: float, m: float, check: str | None) -> tuple[bool, str, dict | None]:
+        """(regressed?, reason suffix, McNemar result) for a drop d against margin m."""
+        if d >= -m - 1e-9:
+            return False, "", None
+        if not paired:
+            return True, "", None
+        t = mcnemar_paired(po_b, po_c, check)
+        if d < -hard_drop - 1e-9:
+            return True, f"; beyond the {100 * hard_drop:.0f} pp hard limit, McNemar p={t['p']:.3f}", t
+        if t["p"] < alpha:
+            return True, (f"; McNemar p={t['p']:.3f} < {alpha:g} "
+                          f"({t['worse']} worse / {t['better']} better pairs)"), t
+        return False, "", t
+
     reasons = []
-    if delta < -suite_margin - 1e-9:
+    bad, why, suite_t = significance(delta, suite_margin, None)
+    if bad:
         reasons.append(f"pass rate {100 * br:.1f}% -> {100 * cr:.1f}% ({100 * delta:+.1f} pp, "
-                       f"margin {100 * suite_margin:.1f} pp)")
+                       f"margin {100 * suite_margin:.1f} pp{why})")
+    paired_info: dict = {}
+    if paired:
+        paired_info = {"alpha": alpha, "hard_drop": hard_drop,
+                       "suite": suite_t or mcnemar_paired(po_b, po_c, None)}
     checks = []
     for name in sorted(set(bchk) & set(cchk)):
         (bp, bnn), (cp, cnn) = bchk[name], cchk[name]
         b_rate, c_rate = (bp / bnn if bnn else 0.0), (cp / cnn if cnn else 0.0)
         m = margin if margin is not None else max(float(floor), float(check_noise.get(name, 0.0)))
-        bad = (c_rate - b_rate) < -m - 1e-9
-        checks.append({"name": name, "baseline": b_rate, "candidate": c_rate, "delta": c_rate - b_rate,
-                       "margin": m, "regressed": bad})
+        bad, why, t = significance(c_rate - b_rate, m, name)
+        row = {"name": name, "baseline": b_rate, "candidate": c_rate, "delta": c_rate - b_rate,
+               "margin": m, "regressed": bad}
+        if t is not None:
+            row["mcnemar_p"] = t["p"]
+        checks.append(row)
         if bad:
             reasons.append(f"check {name}: {100 * b_rate:.1f}% -> {100 * c_rate:.1f}% "
-                           f"({100 * (c_rate - b_rate):+.1f} pp, margin {100 * m:.1f} pp)")
+                           f"({100 * (c_rate - b_rate):+.1f} pp, margin {100 * m:.1f} pp{why})")
     verdict = "regressed" if reasons else "improved" if delta > suite_margin + 1e-9 else "no_change"
     regs.sort(key=lambda r: (r["candidate"] - r["baseline"], r["case_id"]))
     imps.sort(key=lambda r: (r["baseline"] - r["candidate"], r["case_id"]))
@@ -461,7 +544,7 @@ def compare(baseline: EvalRun, candidate: EvalRun, margin: float | None = None,
         delta=delta, margin=suite_margin, verdict=verdict, reasons=reasons, regressions=regs, improvements=imps,
         checks=checks, cost_delta_pct=_pct(ccost / cn if cn else 0, bcost / bn if bn else 0),
         latency_delta_pct=_pct(clat / cn if cn else 0, blat / bn if bn else 0),
-        cases_compared=len(common), backend=candidate.backend)
+        cases_compared=len(common), backend=candidate.backend, paired=paired_info)
 
 
 @dataclass

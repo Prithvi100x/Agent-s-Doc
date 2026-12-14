@@ -7,8 +7,11 @@ A candidate passes only if all of these hold (the plan's gate rule):
   1. fix        it removes the incident's failure on the incident's own cases (regression
                 cases + their paraphrased variants): symptom-free in >= 2/3 of repeats
   2. no regress golden and regression pass rates (and every program check's pass rate) do
-                not drop beyond the noise margin (runner.compare, paired seeds)
-  3. holdout    the hidden holdout set does not drop beyond the noise margin
+                not drop beyond the noise margin (runner.compare, paired seeds). For the
+                regression set the drop must also be significant (exact one-sided McNemar on
+                the per-(case, repeat) pass/fail pairs, p < 0.05) unless it exceeds the hard
+                limit (10 pp)
+  3. holdout    the hidden holdout set does not drop beyond the noise margin (same paired rule)
   4. adversarial it passes every adversarial case the current version passes
   5. cost       cost and latency per task rise by at most the limit (10%) on the normal
                 workload (golden + other regression cases); latency also needs an absolute
@@ -81,8 +84,12 @@ DEFAULT_THRESHOLDS: dict[str, Any] = {
     "latency_limit_pct": 0.10,      # max rise in latency per task ...
     "latency_slack_ms": 500.0,      # ... and only when the rise is also above this many ms
     "noise_floor": runner.DEFAULT_NOISE_FLOOR,
+    "paired_alpha": runner.DEFAULT_PAIRED_ALPHA,   # regression/holdout: a drop must also be significant ...
+    "hard_drop": runner.DEFAULT_HARD_DROP,         # ... unless it is larger than this (0.10 = 10 pp)
     "repeats": 3,
 }
+# Sets judged with the paired significance rule (small sets, where one flipped run can exceed the floor).
+PAIRED_SETS = ("regression", "holdout")
 KV_THRESHOLDS = "gate:thresholds"
 KV_BASELINE = "gate:baseline:"
 
@@ -292,10 +299,10 @@ def _git_numstat(patch: str) -> tuple[list[str], list[str]] | None:
         pf = Path(td) / "p.patch"
         pf.write_text(patch if patch.endswith("\n") else patch + "\n")
         env = {**os.environ, "GIT_CEILING_DIRECTORIES": td}
-        num = subprocess.run(["git", "apply", "--numstat", "-z", str(pf)], cwd=td, capture_output=True,
-                             env=env, timeout=60)
-        summ = subprocess.run(["git", "apply", "--summary", str(pf)], cwd=td, capture_output=True, text=True,
-                              env=env, timeout=60)
+        num = subprocess.run(["git", "apply", "--numstat", "-z", str(pf)], cwd=td, check=False,
+                             capture_output=True, env=env, timeout=60)
+        summ = subprocess.run(["git", "apply", "--summary", str(pf)], cwd=td, check=False,
+                              capture_output=True, text=True, env=env, timeout=60)
     if num.returncode != 0:
         return [], [f"git cannot read the patch: {num.stderr.decode(errors='replace').strip()[:300]}"]
     paths: list[str] = []
@@ -380,14 +387,14 @@ def apply_patch(patch: str, root: Path) -> tuple[bool, str]:
         env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(root.parent)}
         if shutil.which("git"):
             chk = subprocess.run(["git", "apply", "--check", "--whitespace=nowarn", pf], cwd=root,
-                                 capture_output=True, text=True, env=env, timeout=60)
+                                 check=False, capture_output=True, text=True, env=env, timeout=60)
             if chk.returncode != 0:
                 return False, (chk.stderr or chk.stdout).strip()[:500]
-            p = subprocess.run(["git", "apply", "--whitespace=nowarn", pf], cwd=root, capture_output=True,
-                               text=True, env=env, timeout=60)
+            p = subprocess.run(["git", "apply", "--whitespace=nowarn", pf], cwd=root, check=False,
+                               capture_output=True, text=True, env=env, timeout=60)
         elif shutil.which("patch"):
-            p = subprocess.run(["patch", "-p1", "--forward", "--batch", "-i", pf], cwd=root, capture_output=True,
-                               text=True, timeout=60)
+            p = subprocess.run(["patch", "-p1", "--forward", "--batch", "-i", pf], cwd=root, check=False,
+                               capture_output=True, text=True, timeout=60)
         else:
             return False, "neither git nor patch is installed"
         return p.returncode == 0, (p.stderr or p.stdout).strip()[:500]
@@ -765,7 +772,7 @@ def run_candidate_code(agent: str, version: str, case_ids: list[str], repeats: i
                "repeats": repeats, "seed_base": seed_base, "concurrency": concurrency, "label": label,
                "base_root": str(repo_root())}
         p = subprocess.run([sys.executable, "-m", "agentsdoc.evals.gate", "--worker"], input=json.dumps(job),
-                           cwd=root, env=env, capture_output=True, text=True, timeout=timeout_s)
+                           cwd=root, env=env, check=False, capture_output=True, text=True, timeout=timeout_s)
         out_lines = [ln for ln in p.stdout.splitlines() if ln.startswith("{")]
         res = json.loads(out_lines[-1]) if out_lines else {}
         if res.get("tampered"):
@@ -1073,8 +1080,11 @@ def gate_result(proposal_id: str, *, repeats: int | None = None, concurrency: in
             continue
         noise = paired_noise(_subset(base, ids, name), _subset(base2, ids, name)) if base2 else None
         cmp = runner.compare(_subset(base, ids, name), _subset(cand, ids, name), floor=float(thr["noise_floor"]),
-                             noise=noise)
+                             noise=noise, paired=name in PAIRED_SETS, alpha=float(thr["paired_alpha"]),
+                             hard_drop=float(thr["hard_drop"]))
         sets_out[name] = {**_cmp_summary(cmp), "noise": noise or {"kind": "floor only (repeat_runs off)"}}
+        if cmp.paired:
+            sets_out[name]["paired"] = cmp.paired
         if cmp.regressed:
             reasons += [f"{name} set regressed: {r}" for r in cmp.reasons]
     adv_fail = []

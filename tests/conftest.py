@@ -18,9 +18,8 @@ def agentsdoc_env(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTSDOC_TRACING", "0")
     monkeypatch.setenv("AGENTSDOC_CONFIG_DIR", str(cfg))
     monkeypatch.setenv("AGENTSDOC_SIM_DELAY", "0")
-    from agentsdoc import chaos, db
+    from agentsdoc import chaos, db, versioning
     from agentsdoc.config import reset_settings
-    from agentsdoc import versioning
     reset_settings()
     db.reset_engine()
     versioning._load.cache_clear()

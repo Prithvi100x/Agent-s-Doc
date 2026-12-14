@@ -33,10 +33,10 @@ import random
 import re
 from dataclasses import dataclass, field
 
-from examples.fixit.harness import run_variants
-from examples.fixit.mutations import Edit, candidates, functions_called
 from agentsdoc.llm import sim
 from agentsdoc.llm.sim import SimContext, tool_call
+from examples.fixit.harness import run_variants
+from examples.fixit.mutations import Edit, candidates, functions_called
 
 SUMMARY_RE = re.compile(r"\b\d+ (passed|failed|errors?)\b|^ERROR\b|no tests ran", re.MULTILINE | re.IGNORECASE)
 FAILED_RE = re.compile(r"\b\d+ (failed|errors?)\b|^ERROR\b", re.MULTILINE | re.IGNORECASE)

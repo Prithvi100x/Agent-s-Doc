@@ -25,7 +25,7 @@ export AGENTSDOC_BACKEND=sim AGENTSDOC_GATEWAY_URL=embedded AGENTSDOC_TRACING=0 
 export AGENTSDOC_DB_URL=sqlite:////tmp/cigate/agentsdoc-eval.db
 # base branch config/ and the base branch's measured noise -> /tmp/cigate/base (CI: git archive origin/$BASE_REF)
 cp -r config /tmp/cigate/base/config && cp evals/noise/fixit-smoke.json /tmp/cigate/base/evals/noise/
-cp -r config /tmp/cigate/pr_config && sed -i '/run the tests again/d' /tmp/cigate/pr_config/prompts/fixit/system.md
+cp -r config /tmp/cigate/pr_config && sed -i.bak '/run the tests again/d' /tmp/cigate/pr_config/prompts/fixit/system.md && rm /tmp/cigate/pr_config/prompts/fixit/system.md.bak
 agentsdoc eval --agent fixit --set smoke --config-dir /tmp/cigate/pr_config --repeats 3 --concurrency 4 \
   --json /tmp/cigate/eval-gate.json --markdown "$GITHUB_STEP_SUMMARY" \
   --compare-config-dir /tmp/cigate/base/config --fail-on-regression \

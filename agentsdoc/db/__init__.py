@@ -60,6 +60,7 @@ def init_db(eng: Engine | None = None) -> None:
         from pathlib import Path
         Path(eng.url.database).parent.mkdir(parents=True, exist_ok=True)
     import time
+
     from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
     for attempt in range(5):
         try:

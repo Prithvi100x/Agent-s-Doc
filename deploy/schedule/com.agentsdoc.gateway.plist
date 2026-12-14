@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Agent's Doc gateway as an always-on macOS launchd agent (`agentsdoc gateway`, 127.0.0.1:8787).
+  `agentsdoc up` starts only the Docker services; the gateway is a separate process.
+  Template: replace __AGENTSDOC_HOME__ with the absolute path of your Agent's Doc checkout:
+    sed "s|__AGENTSDOC_HOME__|$PWD|g" deploy/schedule/com.agentsdoc.gateway.plist > ~/Library/LaunchAgents/com.agentsdoc.gateway.plist
+    launchctl load ~/Library/LaunchAgents/com.agentsdoc.gateway.plist
+  Starts at login and is restarted by launchd if it exits (KeepAlive).
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.agentsdoc.gateway</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__AGENTSDOC_HOME__/.venv/bin/agentsdoc</string>
+    <string>gateway</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__AGENTSDOC_HOME__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>AGENTSDOC_HOME</key>
+    <string>__AGENTSDOC_HOME__</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>__AGENTSDOC_HOME__/logs/gateway.log</string>
+  <key>StandardErrorPath</key>
+  <string>__AGENTSDOC_HOME__/logs/gateway.err.log</string>
+</dict>
+</plist>

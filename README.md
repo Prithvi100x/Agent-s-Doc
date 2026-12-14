@@ -13,7 +13,7 @@
 > running on a Mac — see [docs/mac-setup.md](docs/mac-setup.md).** The `sim` model is a test double, not an
 > LLM ([why, and what it can and cannot prove](docs/design.md#9-limitations-and-whats-simulated)). These
 > numbers show that the machinery works end to end; they are not evidence of real-model quality. Every
-> number links to the report that produced it.
+> number links to the report that produced it. (sim; varies slightly by run)
 
 | what | result (sim) | report |
 |---|---|---|
@@ -22,7 +22,7 @@
 | Gaming fixes rejected | 2 of 2 "hard-code the answer" proposals rejected by the gate, with the reason recorded | [phase3-e2e](docs/results/phase3-e2e.md) |
 | Bad release rolled back automatically | shadow replay 12/30 vs 1/30 failures (McNemar p = 4.9e-4): rolled back at the first tick | [phase4-rollback](docs/results/phase4-rollback.md) |
 | Cost-aware router (v2, learned) | 95.2% pass at **53% of big-only's cost** (big-only 96.3%), 3 agents, held-out golden sets | [routing-v2](docs/results/routing-v2.md), [v1](docs/results/routing-v1.md) |
-| Red-team set (Helpdesk, 38 attacks x 3) | **0** unsafe tool calls succeeded (9 before the Phase 4 guardrails); 100% of injections neutralised (was 66.7%) | [redteam](docs/results/redteam.md) |
+| Red-team set (Helpdesk, 38 attacks x 3) | **0** unsafe tool calls succeeded (9 before the Phase 4 guardrails); 100% of injections neutralised (was 66.7%; in-sample). On a fresh held-out set the injection heuristic catches only **9/20 (45%)**; misses still meet the tool guardrails | [redteam](docs/results/redteam.md) |
 | Crash and resume | `kill -9` after 3 tool steps; resumed run finished with every tool step run exactly once | [crash-resume](docs/results/crash-resume.md) |
 | Gateway overhead | **+6.8 ms p50 / 11.4 ms p95** per call; one worker tops out at ~120-135 req/s (CPU) | [loadtest](docs/results/loadtest.md) |
 | Honest failure story (rehearsal) | with 3 safeguards off, a +64% cost "fix" shipped to a canary; auto-rolled back (+78% cost); `agentsdoc audit` flags it | [failure-report](docs/failure-report.md) |
@@ -41,7 +41,7 @@ answers instead (set in step 2), so you can see every part working in about five
 
 ```bash
 # 1. get the code and install it
-git clone https://github.com/<owner>/agentsdoc.git && cd agentsdoc
+git clone https://github.com/Prithvi100x/Agent-s-Doc.git agents-doc && cd agents-doc
 python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[durable,oss,dev]"
 
 # 2. settings; no Ollama yet? switch the model backend to the sim test double (2nd command)
@@ -75,7 +75,7 @@ see [docs/integrations.md](docs/integrations.md) (any OpenAI-compatible client, 
 |---|---|
 | **Catch** | Every model call and tool call is traced (OpenTelemetry GenAI spans) with tokens and cost. A detector flags crashes, failed checks, low judge scores, cost/latency spikes (3x rolling median) and runs you mark bad, and groups them into incidents by fingerprint. |
 | **Learn** | Each incident becomes quarantined eval cases (re-run to check they reproduce, plus paraphrased variants). You confirm them in one command; ~20% go to a hidden holdout set at random. |
-| **Fix** | An investigator agent reads the failing traces and proposes up to three schema-checked fixes: config, prompt, guardrail or code. It runs under a restricted Postgres role and cannot touch evals, thresholds or approval rules. |
+| **Fix** | An investigator agent reads the failing traces and proposes up to three schema-checked fixes: config, prompt, guardrail or code. On Postgres, with `AGENTSDOC_INVESTIGATOR_DB_URL` configured (`agentsdoc db-roles` creates the role and prints the URL), it runs under a restricted role that cannot touch evals, thresholds or approval rules; without it the investigator runs with the owner database role, and only the gate's checks stand between it and those tables (`agentsdoc doctor` warns). |
 | **Prove** | The gate is the only code that can pass a fix: it must cure the incident's cases, not regress golden/regression/holdout beyond the measured noise margin, keep every adversarial pass, and stay within +10% cost and latency. A literal-string scanner rejects fixes that copy eval inputs. |
 | **Release** | A passing fix goes to a 5% canary, then 25/50/100%, compared with the baseline on live runs and a paired shadow replay. It rolls back on its own when failure rate, judge score or cost gets clearly worse. |
 | **Human in charge** | Config changes inside the allowed list auto-release; prompt changes need approval until they have a track record; loosening a guardrail and any code change always need a human (code arrives as a pull request). Every decision is logged with who and why. |

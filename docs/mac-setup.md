@@ -95,7 +95,7 @@ starve the model.
 ## 4. Python environment and settings
 
 ```bash
-git clone https://github.com/<owner>/agentsdoc.git && cd agentsdoc
+git clone https://github.com/Prithvi100x/Agent-s-Doc.git agents-doc && cd agents-doc
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[durable,oss,dev]"     # durable = DBOS crash-resume, oss = OpenAI Agents SDK example
 cp .env.example .env                    # defaults: Postgres from compose, gateway on :8787, AGENTSDOC_BACKEND=ollama
@@ -109,9 +109,14 @@ is set) or use `AGENTSDOC_BACKEND=local` to never call a hosted API. Values alre
 
 ```bash
 agentsdoc up                  # Postgres, OTel Collector, Tempo, Prometheus, Grafana; creates the tables; checks Ollama
-agentsdoc gateway             # in a second terminal (or a launchd job); listens on 127.0.0.1:8787
+agentsdoc gateway             # in a second terminal, or the launchd job deploy/schedule/com.agentsdoc.gateway.plist; listens on 127.0.0.1:8787
+agentsdoc db-roles            # creates the restricted investigator role and prints its URL
 agentsdoc doctor              # every check should be OK; WARN on API keys is fine
 ```
+
+Put the URL `agentsdoc db-roles` prints into `.env` as `AGENTSDOC_INVESTIGATOR_DB_URL`. Only then does the
+investigator run under the restricted Postgres role that cannot write evals, gate thresholds or approval rules;
+without it the investigator runs with the owner database role and `agentsdoc doctor` warns.
 
 Grafana: <http://localhost:3000> (admin/admin, dashboard *Agent's Doc overview*). All ports bind to 127.0.0.1 only.
 If several agents run at once, `uvicorn agentsdoc.gateway.app:app --port 8787 --workers 2` is a reasonable
@@ -150,6 +155,7 @@ Chaos: one seeded-random fault from `taskbank/chaos-plan.yaml` per slot, logged 
 key for the catch rate). With cron (`crontab -e`), next to the traffic job:
 
 ```cron
+AGENTSDOC_HOME=/Users/you/agents-doc      # the repo checkout; cron does not read your shell profile
 10 2 * * * cd "$AGENTSDOC_HOME" && .venv/bin/agentsdoc chaos schedule --plan taskbank/chaos-plan.yaml >> logs/chaos.log 2>&1
 10 4 * * * cd "$AGENTSDOC_HOME" && .venv/bin/agentsdoc chaos schedule --plan taskbank/chaos-plan.yaml --seed-offset 1 >> logs/chaos.log 2>&1
 ```

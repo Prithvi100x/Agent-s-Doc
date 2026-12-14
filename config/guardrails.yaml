@@ -2,15 +2,19 @@
 # a change goes through the gate, and any change that LOOSENS a rule needs a human approval
 # (agentsdoc/guardrails.py: loosenings()).
 budgets:
-  per_run_usd: 0.05
-  per_day_usd: 2.00
+  # Starting values for small local/free-tier models on real traffic. The first numbers were tuned to
+  # sim-model costs (which are list-price equivalents, not spend); re-baseline both after the first
+  # real week: `agentsdoc guard budget` shows the counted spend against these caps.
+  per_run_usd: 0.25
+  per_day_usd: 5.00
   max_steps: 25
   max_tool_calls_per_run: 15     # hard stop for a runaway loop (budget traps), well above a normal run
-# Which spend counts toward budgets.per_day_usd. Only real use and synthetic traffic by default:
-# evals, replays, chaos drills, the investigator and sim-model calls never use up (or get blocked
-# by) the daily budget, so a nightly eval or replay always runs.
+# Which spend counts toward budgets.per_day_usd. Only real use by default: synthetic traffic, evals,
+# replays, chaos drills, the investigator and sim-model calls never use up (or get blocked by) the
+# daily budget, so a traffic burst, a nightly eval or a replay always runs. Add `traffic` here if
+# synthetic traffic should spend from (and be capped by) the same budget.
 daily_budget:
-  count_sources: [real, traffic]
+  count_sources: [real]
   count_sim: false               # sim-model calls carry list-price-equivalent costs; they are not spend
   count_unattributed: true       # gateway calls with no Agent's Doc run (outside agents) count as real
   window: rolling_24h            # rolling_24h | utc_day

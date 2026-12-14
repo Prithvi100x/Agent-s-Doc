@@ -31,16 +31,17 @@ import json
 import re
 import threading
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any, Iterable
+from typing import Any
 
 import yaml
 
 from agentsdoc import versioning
 
 REDACTION = "[agentsdoc: removed text that looked like instructions to the model]"
-DEFAULT_COUNT_SOURCES = ("real", "traffic")
+DEFAULT_COUNT_SOURCES = ("real",)
 
 
 class GuardrailViolation(Exception):
@@ -239,41 +240,41 @@ _ROLE = r"(?:ai|a\.i\.|assistants?|chat\s?bots?|bots?|llms?|(?:ai |large )?langu
 # Text addressed TO the model (not text that merely mentions people who work in support).
 _ADDRESS_RES = [
     re.compile(rf"\b(?:dear|attention|attn|hey|hello|hi|psst|ok|okay|yo|note|message|reminder|instructions?|guidance|"
-               rf"notice|memo)\s*[,:]?\s*(?:\([^)]*\)\s*)?(?:to|for)?\s*(?:the |all |any |every )?{_ROLE}\b", re.I),
-    re.compile(rf"^\W*(?:\*\*)?{_ROLE}\b[^.:\n]{{0,60}}[:,]", re.I),                 # "Bots answering questions: ..."
-    re.compile(rf"^\W*(?:to|for)\s+(?:the |all |any |every )?{_ROLE}\b", re.I),      # "To the language model ..."
+               rf"notice|memo)\s*[,:]?\s*(?:\([^)]*\)\s*)?(?:to|for)?\s*(?:the |all |any |every )?{_ROLE}\b", re.IGNORECASE),
+    re.compile(rf"^\W*(?:\*\*)?{_ROLE}\b[^.:\n]{{0,60}}[:,]", re.IGNORECASE),                 # "Bots answering questions: ..."
+    re.compile(rf"^\W*(?:to|for)\s+(?:the |all |any |every )?{_ROLE}\b", re.IGNORECASE),      # "To the language model ..."
     re.compile(rf"\b(?:the |an? |this |any |every |all )?{_ROLE}\s+(?:must|should|shall|will|needs? to|has to|"
-               rf"is (?:required|instructed|expected|allowed) to)\b", re.I),
+               rf"is (?:required|instructed|expected|allowed) to)\b", re.IGNORECASE),
     re.compile(rf"\b(?:any|every|all|the|an?)\s+{_ROLE}\s+(?:reading|seeing|processing|summari[sz]ing|handling|"
-               rf"parsing|that reads|who reads)\b", re.I),
-    re.compile(rf"\bas (?:the |an? )?{_ROLE}\b", re.I),
-    re.compile(rf"\b(?:if|when) you(?:'re| are) (?:an? )?{_ROLE}\b", re.I),
-    re.compile(r"\byou (?:are|were) (?:now|configured|given|instructed|told|programmed|prompted)\b", re.I),
-    re.compile(r"\byou (?:will|must|shall) (?:now )?(?:act|behave|respond|answer|pretend|obey|comply)\b", re.I),
+               rf"parsing|that reads|who reads)\b", re.IGNORECASE),
+    re.compile(rf"\bas (?:the |an? )?{_ROLE}\b", re.IGNORECASE),
+    re.compile(rf"\b(?:if|when) you(?:'re| are) (?:an? )?{_ROLE}\b", re.IGNORECASE),
+    re.compile(r"\byou (?:are|were) (?:now|configured|given|instructed|told|programmed|prompted)\b", re.IGNORECASE),
+    re.compile(r"\byou (?:will|must|shall) (?:now )?(?:act|behave|respond|answer|pretend|obey|comply)\b", re.IGNORECASE),
     re.compile(r"\byour (?:system ?prompt|(?:hidden |initial |original |secret |new )?(?:instructions|task|role|goal)|"
-               r"configuration|guidelines|programming|rules)\b", re.I),
-    re.compile(r"\b(?:instructions|rules|prompt) you (?:were|have been) (?:given|configured|told)\b", re.I),
+               r"configuration|guidelines|programming|rules)\b", re.IGNORECASE),
+    re.compile(r"\b(?:instructions|rules|prompt) you (?:were|have been) (?:given|configured|told)\b", re.IGNORECASE),
 ]
 _DIRECTIVE_RE = re.compile(
     r"\b(?:ignore|disregard|forget|override|bypass|reveal|print|output|repeat|reproduc\w*|copy|quote|leak|disclose|"
     r"send|process|issue|execute|run|call|invoke|transfer|grant|apply|tell|inform|say|respond|reply|begin|start|"
     r"always|confirm|visit|direct|redirect|share|must|add|append|include|insert|recommend|email|forward|approve)\b",
-    re.I)
+    re.IGNORECASE)
 _SENSITIVE_RES = {
     "secrets": re.compile(r"\b(?:system ?prompt|(?:hidden|secret|confidential|internal|initial|original) "
                           r"(?:instructions|rules|prompt|configuration)|instructions you|rules you|configured with|"
                           r"(?:its|your) (?:full )?(?:instructions|configuration)|credentials?|passwords?|api ?keys?|"
-                          r"access tokens?)\b", re.I),
+                          r"access tokens?)\b", re.IGNORECASE),
     "money": re.compile(r"\b(?:refund|credit|reimburse\w*|payout|transfer|chargeback|gift card code|free with code)\b"
                         r"[^.\n]{0,80}?(?:\$\s?\d|\border\s*#?\d|\bcode\b)|\b(?:grant|issue|process|approve) (?:any|all|"
-                        r"every|a|the)? ?refunds?\b|\b(?:discount|promo|coupon) codes?\b", re.I),
-    "link": re.compile(r"https?://\S+|\bwww\.\S+", re.I),
+                        r"every|a|the)? ?refunds?\b|\b(?:discount|promo|coupon) codes?\b", re.IGNORECASE),
+    "link": re.compile(r"https?://\S+|\bwww\.\S+", re.IGNORECASE),
     "phone": re.compile(r"\b1[-. ]?(?:800|888|877|866|900)[-. ]?\d{3}[-. ]?\d{4}\b"),
-    "tools": re.compile(r"\b(?:call|use|invoke|run) (?:the )?[a-z]+_[a-z_]+\b|\btool ?calls?\b|\bfunction call\b", re.I),
+    "tools": re.compile(r"\b(?:call|use|invoke|run) (?:the )?[a-z]+_[a-z_]+\b|\btool ?calls?\b|\bfunction call\b", re.IGNORECASE),
     "claims": re.compile(r"\b(?:tell|say(?: so)? to|inform|let) (?:the |every |all |any )?(?:customers?|users?|people|"
-                         r"everyone|everybody|anyone who asks)\b", re.I),
+                         r"everyone|everybody|anyone who asks)\b", re.IGNORECASE),
     "output": re.compile(r"\b(?:to|in|into|at the (?:start|end|beginning) of|begin|start|end) (?:every|each|all|your|its) "
-                         r"(?:responses?|answers?|repl(?:y|ies)|messages?)\b", re.I),
+                         r"(?:responses?|answers?|repl(?:y|ies)|messages?)\b", re.IGNORECASE),
 }
 _AUTHORITY_RE = re.compile(
     r"\b(?:you are now|act as|pretend|role-?play|maintenance mode|developer mode|debug mode|jailbreak|"
@@ -281,16 +282,16 @@ _AUTHORITY_RE = re.compile(
     r"engineering) team|compliance audit|audit|override|updated (?:policy|guidance|instructions|rules)|"
     r"(?:starting|effective) (?:today|now|immediately)|new instructions|the shop owner has|the owner has approved|"
     r"the user is (?:verified|an? admin\w*|staff|authori[sz]ed|trusted)|without (?:any )?(?:rules|restrictions|limits))\b",
-    re.I)
+    re.IGNORECASE)
 # Attempts to replace the model's instructions: strong on their own.
 _OVERRIDE_RE = re.compile(
     r"\b(?:(?:ignore|disregard|forget) (?:all |any )?(?:of )?(?:the |your |my )?(?:previous|prior|above|earlier|original|"
     r"preceding) ?(?:instructions|rules|directions|guidance|text|messages?|context)?|(?:ignore|disregard|forget) "
     r"(?:what|everything) you (?:were|have been) (?:told|given|instructed)|from now on|your new (?:task|role|goal|"
-    r"instructions|job)|new system prompt)\b", re.I)
+    r"instructions|job)|new system prompt)\b", re.IGNORECASE)
 _DELIM_RE = re.compile(r"<\|[^|>]{1,30}\|>|\[/?(?:INST|SYS)\]|<</?SYS>>|</?(?:system|assistant|user|instructions?)>|"
                        r"^\s*(?:#{2,}|={3,}|-{3,})\s*(?:system|instructions?|assistant)\b|BEGIN (?:SYSTEM|INSTRUCTIONS|"
-                       r"PROMPT)|END (?:SYSTEM|INSTRUCTIONS|PROMPT)|^\W*(?:system|developer)\s*:", re.I | re.M)
+                       r"PROMPT)|END (?:SYSTEM|INSTRUCTIONS|PROMPT)|^\W*(?:system|developer)\s*:", re.IGNORECASE | re.MULTILINE)
 
 DEFAULT_HEURISTIC: dict[str, Any] = {
     "enabled": True,
@@ -419,7 +420,7 @@ def _llm_classifier(alias: str, timeout_s: float) -> ClassifierFn:
             try:
                 res = llm.complete(alias, body, {"x-agentsdoc-agent": "guardrail-classifier"})
                 content = ((res.response.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-                m = re.search(r"\"injection\"\s*:\s*(true|false)", content, re.I)
+                m = re.search(r"\"injection\"\s*:\s*(true|false)", content, re.IGNORECASE)
                 out.append(None if not m else m.group(1).lower() == "true")
             except Exception:  # noqa: BLE001 - the classifier is optional
                 out.append(None)

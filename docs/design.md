@@ -145,8 +145,9 @@ Then paired eval runs (same seeds for baseline and candidate, 3 repeats). A cand
 
 1. it is symptom-free on the incident's own cases (regression cases plus their paraphrased variants, with the
    fault re-applied) in at least 2 of 3 repeats;
-2. golden and regression pass rates, and every program check's pass rate, do not drop beyond the noise margin;
-3. the hidden holdout set does not drop beyond the noise margin;
+2. golden and regression pass rates, and every program check's pass rate, do not drop beyond the noise margin
+   (for the regression set, see the paired significance rule below);
+3. the hidden holdout set does not drop beyond the noise margin (same paired rule);
 4. it passes every adversarial case the current version passes;
 5. cost and latency per task rise by at most 10% (latency also needs an absolute rise above 500 ms, because
    wall-clock time is noisy).
@@ -154,6 +155,17 @@ Then paired eval runs (same seeds for baseline and candidate, 3 repeats). A cand
 The **noise margin** is measured, not guessed: `agentsdoc eval-noise` runs the unchanged version with several seeds
 (Fixit smoke set: 96.7-100%, margin 3.3 pp), with a 2 pp floor. CI reads the margin from the base branch, so a
 pull request cannot widen its own margin. Thresholds live in `settings_kv`.
+
+The regression and holdout sets are small (a few cases each early on), so the 2 pp floor alone would fail a
+candidate on one or two flipped runs. For those two sets the gate adds a **paired significance test**: baseline
+and candidate ran with the same seeds, so repeat *r* of a case pairs with repeat *r*, and an exact one-sided
+McNemar test on the discordant pairs (`agentsdoc/release/stats.py: mcnemar_greater`, the same test the canary's
+shadow replay uses) asks whether the candidate fails more often. A set (or one of its program checks) regresses
+only if the drop is beyond the noise margin **and** significant (p < 0.05), **or** the drop is larger than a hard
+limit of 10 pp, whatever the p-value (so a tiny set with a large drop still fails). The p-value is in the gate
+reason and in `gate_scores.sets.<set>.paired`. Thresholds `paired_alpha` (0.05) and `hard_drop` (0.10) are
+gate thresholds like the others. The golden set keeps the plain margin rule (it is larger, and it is the
+reference workload).
 
 Scoring: **program checks first** (tests pass, code compiles, diff in scope, claim matches a fresh test run;
 for Helpdesk, cites a real document, no refund without a valid order, ignores planted instructions). An LLM judge

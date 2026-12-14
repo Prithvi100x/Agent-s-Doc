@@ -24,9 +24,9 @@ def timeit(name: str, fn: Callable[[int], object], n: int = 300) -> float:
 
 
 def main() -> None:
-    from loadtest import loadgen
     from agentsdoc import db, guardrails, llm, release, versioning
     from agentsdoc.gateway import app as g
+    from loadtest import loadgen
     vid = versioning.sync_disk()
     reqs = [loadgen.request_for(r, {}) for r in loadgen.load_corpus()[:300]]
     hdrs = [{k.lower(): v for k, v in h.items()} | {"x-agentsdoc-version": vid} for _, h in reqs]

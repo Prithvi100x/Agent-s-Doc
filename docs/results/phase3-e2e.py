@@ -2,9 +2,9 @@
 
 Runs the real `agentsdoc` CLI commands in order and writes a Markdown run log:
 
-    python docs/results/phase3-e2e.py --out docs/results/phase3-e2e-sqlite.log.md
+    python docs/results/phase3-e2e.py --out docs/results/phase3-e2e-sqlite.md
     python docs/results/phase3-e2e.py --db-url postgresql+psycopg://agentsdoc:agentsdoc@localhost:5432/agentsdoc_e2e \\
-        --investigator-role --out docs/results/phase3-e2e-postgres.log.md
+        --investigator-role --out docs/results/phase3-e2e-postgres.md
 
 It always uses the sim model (AGENTSDOC_BACKEND=sim, a deterministic test double), a fresh
 database (SQLite in a temp dir by default) and a private copy of config/, so it never
@@ -92,7 +92,7 @@ def main() -> None:
     if a.investigator_role:
         out = agentsdoc("db-roles", "--password", "demo-investigator-pw",
                    note="## 0. Privilege separation: the investigator gets its own Postgres role")
-        inv_url = [ln.split("=", 1)[1] for ln in out.splitlines() if "AGENTSDOC_INVESTIGATOR_DB_URL=" in ln][0]
+        inv_url = next(ln.split("=", 1)[1] for ln in out.splitlines() if "AGENTSDOC_INVESTIGATOR_DB_URL=" in ln)
         os.environ["AGENTSDOC_INVESTIGATOR_DB_URL"] = inv_url.strip()
         log.append("The investigator below runs as a subprocess connected as `agentsdoc_investigator` "
                    "(read all; write only `fix_proposals` with status `proposed` and its own run rows).")

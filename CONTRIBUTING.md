@@ -6,7 +6,7 @@ and got stuck at step N" (that is a bug in the docs, and it is the most useful r
 ## Set up
 
 ```bash
-git clone https://github.com/<owner>/agentsdoc.git && cd agentsdoc
+git clone https://github.com/Prithvi100x/Agent-s-Doc.git agents-doc && cd agents-doc
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[durable,oss,dev]"
 python -m pytest              # SQLite, in-process gateway and the sim model: no Docker, no GPU, no keys

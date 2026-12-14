@@ -1,7 +1,8 @@
+from sqlalchemy import select
+
 import agentsdoc
 from agentsdoc import db
 from agentsdoc.db import schema
-from sqlalchemy import select
 
 
 @agentsdoc.tool

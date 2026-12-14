@@ -247,9 +247,9 @@ def test_doctor_runs_with_nothing_up(monkeypatch):
 
 def test_doctor_reports_missing_database(monkeypatch):
     monkeypatch.setenv("AGENTSDOC_DB_URL", "postgresql+psycopg://agentsdoc:agentsdoc@127.0.0.1:9/agentsdoc")
+    from agentsdoc import db
     from agentsdoc.cli import cmd_ops
     from agentsdoc.config import reset_settings
-    from agentsdoc import db
     reset_settings()
     db.reset_engine()
     c = cmd_ops.check_db()

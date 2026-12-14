@@ -265,8 +265,8 @@ def test_shadow_stats_pairing():
 
 
 def test_shadow_replay_runs_both_versions_paired_and_dry_run():
-    from examples.helpdesk import agent
     from agentsdoc.release import controller, shadow
+    from examples.helpdesk import agent
     for tid in ("refund-1013-candle", "return-window", "refund-1005-late"):
         agent.run_task(agent.get_task(tid), seed="live", hint="hard", source="traffic")
     rel = _release(agent="helpdesk")

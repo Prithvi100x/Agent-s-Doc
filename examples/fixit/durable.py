@@ -32,11 +32,11 @@ from typing import Any
 from dbos import DBOS
 from sqlalchemy import select
 
-from examples.fixit import agent as fixit
-from examples.fixit.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
 from agentsdoc import db, durable
 from agentsdoc.config import repo_root
 from agentsdoc.db import schema
+from examples.fixit import agent as fixit
+from examples.fixit.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
 
 WORKFLOW_NAME = "fixit.task"
 

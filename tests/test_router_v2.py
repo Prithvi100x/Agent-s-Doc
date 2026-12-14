@@ -93,6 +93,19 @@ def test_missing_model_file_falls_back_to_rules(agentsdoc_env):
     assert router.route("bugfix", {"turn": 2}, {**cfg, "classifier": "router_v2_test.json"})[1] == "default"
 
 
+def test_classifier_error_falls_back_and_warns_once(monkeypatch, caplog):
+    def boom(*a, **k):
+        raise ValueError("bad weights")
+    monkeypatch.setattr(router_v2, "predict", boom)
+    monkeypatch.setattr(router, "_warned", set())
+    cfg = {"default": "small", "classifier": "x.json"}
+    with caplog.at_level("WARNING", logger="agentsdoc.gateway.router"):
+        for _ in range(3):
+            assert router.route("bugfix", {"turn": 2}, cfg) == ("small", "default")
+    warns = [r for r in caplog.records if "router v2 classifier failed" in r.getMessage()]
+    assert len(warns) == 1 and "bad weights" in warns[0].getMessage()
+
+
 def test_gateway_reads_model_from_version_and_records_features():
     files = versioning.snapshot_dir()
     files["router_v2.json"] = json.dumps(_model(weights={"turn=0": -5.0}))    # turn 0 -> big

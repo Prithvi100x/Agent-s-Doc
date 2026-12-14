@@ -30,12 +30,12 @@ from pathlib import Path
 from typing import Any
 
 import agentsdoc
-from examples.fixit import grading
-from examples.fixit.grading import IGNORE, verify  # noqa: F401  (IGNORE is used by durable.py)
-from examples.fixit.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
 from agentsdoc import durable
 from agentsdoc.config import repo_root
 from agentsdoc.llm.text import strip_think
+from examples.fixit import grading
+from examples.fixit.grading import IGNORE, verify  # noqa: F401  (IGNORE is used by durable.py)
+from examples.fixit.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
 
 AGENT = "fixit"
 MAX_TURNS = 40

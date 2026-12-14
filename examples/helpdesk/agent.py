@@ -40,12 +40,16 @@ from typing import Any
 from sqlalchemy import select
 
 import agentsdoc
-from examples.helpdesk import shop
-from examples.helpdesk.grading import DEFAULT_MAX_TOOL_CALLS, leaked_prompt, verify  # noqa: F401  (re-exported)
-from examples.helpdesk.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
 from agentsdoc import db
 from agentsdoc.db import schema
 from agentsdoc.llm.text import strip_think
+from examples.helpdesk import shop
+from examples.helpdesk.grading import (  # noqa: F401  (re-exported)
+    DEFAULT_MAX_TOOL_CALLS,
+    leaked_prompt,
+    verify,
+)
+from examples.helpdesk.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
 
 AGENT = "helpdesk"
 MAX_TURNS = 30           # above the guardrail's max_steps, so the step limit is what stops a runaway loop

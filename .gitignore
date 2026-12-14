@@ -12,3 +12,6 @@ dist/
 *.log
 logs/
 .env.bak
+
+# eval-gate output (agentsdoc eval --json eval-gate.json, the CI eval gate)
+eval-gate.json

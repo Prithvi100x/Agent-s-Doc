@@ -11,9 +11,9 @@ import sys
 import pytest
 from sqlalchemy import select
 
-from examples.oss_agent import ledger
 from agentsdoc import agents, db
 from agentsdoc.db import schema
+from examples.oss_agent import ledger
 
 
 def test_task_bank_and_safe_eval():

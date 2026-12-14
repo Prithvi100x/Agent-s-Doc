@@ -19,9 +19,9 @@ import json
 import random
 import re
 
-from examples.oss_agent.ledger import SPENDING
 from agentsdoc.llm import sim
 from agentsdoc.llm.sim import SimContext, tool_call
+from examples.oss_agent.ledger import SPENDING
 
 MONTH_RE = re.compile(r"\b(20\d\d-\d\d)\b")
 ERR_RE = re.compile(r"^\s*(an error occurred|error)", re.IGNORECASE)

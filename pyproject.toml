@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
-  "fastapi>=0.110",
+  "fastapi>=0.110,<1.0",
   "uvicorn>=0.29",
   "httpx>=0.27",
   "sqlalchemy>=2.0",
@@ -17,13 +17,18 @@ dependencies = [
   "pydantic>=2.6",
   "typer>=0.12",
   "pyyaml>=6.0",
-  "openai>=1.30",
+  "openai>=1.30,<4",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Prithvi100x/Agent-s-Doc"
+Repository = "https://github.com/Prithvi100x/Agent-s-Doc"
+Issues = "https://github.com/Prithvi100x/Agent-s-Doc/issues"
+
 [project.optional-dependencies]
-durable = ["dbos>=3.7"]
+durable = ["dbos>=3.7,<4"]
 # OpenAI Agents SDK (MIT) for the framework example in examples/oss_agent.
-oss = ["openai-agents>=0.2"]
+oss = ["openai-agents>=0.2,<0.30"]
 dev = ["pytest>=8", "ruff>=0.4"]
 
 [project.scripts]
@@ -34,11 +39,10 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["agentsdoc*", "examples*", "chaos*"]
+include = ["agentsdoc*", "examples*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
 
 [tool.ruff]
 line-length = 110

@@ -1,5 +1,4 @@
 import pytest
-
 from durations import format_minutes, parse_duration
 
 

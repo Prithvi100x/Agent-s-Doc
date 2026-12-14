@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
+from test_gate import _incident_with_cases, _insert_proposal, fake_repo  # noqa: F401  (fixture re-exported)
 from typer.testing import CliRunner
 
 from agentsdoc import db, investigator, versioning
@@ -13,8 +14,6 @@ from agentsdoc.db import schema
 from agentsdoc.evals import audit, gate, safeguards
 from agentsdoc.evals import cases as case_store
 from agentsdoc.investigator.sim_policy import MODE_ENV
-
-from test_gate import _incident_with_cases, _insert_proposal, fake_repo  # noqa: F401  (fixture re-exported)
 
 HUMAN = "test-person"
 

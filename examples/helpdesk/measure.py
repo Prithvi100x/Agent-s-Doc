@@ -16,18 +16,18 @@ from collections import defaultdict
 
 from sqlalchemy import select
 
-from examples.fixit.measure import pinned_version
 from agentsdoc import db
 from agentsdoc.config import settings
 from agentsdoc.db import schema
+from examples.fixit.measure import pinned_version
 
 
 def measure(alias: str, sets: list[str] | None = ("golden",), repeats: int = 1, workers: int = 4,
             seed: str = "measure", use_judge: bool = True, tasks: list[dict] | None = None,
             config_overrides: dict[str, str] | None = None) -> dict:
+    from agentsdoc import versioning
     from examples.helpdesk.agent import run_task
     from examples.helpdesk.tasks import load_tasks
-    from agentsdoc import versioning
     tasks = tasks if tasks is not None else load_tasks(sets=list(sets) if sets else None)
     version = pinned_version(alias, agent="helpdesk")
     if config_overrides:

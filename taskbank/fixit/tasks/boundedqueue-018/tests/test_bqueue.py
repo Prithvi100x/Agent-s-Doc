@@ -1,5 +1,4 @@
 import pytest
-
 from bqueue import QueueEmpty, QueueFull, RingQueue
 
 
