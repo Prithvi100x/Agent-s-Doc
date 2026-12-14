@@ -199,3 +199,30 @@ def test_gateway_streams_and_takes_agent_from_path(monkeypatch):
 class _Noop:
     def inc(self, *a, **k):
         pass
+
+
+# --------------------------------------------------------------------------- slow local model
+def test_read_timeout_fails_one_call_only_and_output_is_capped(monkeypatch):
+    _backend(monkeypatch, "ollama")
+    cfg = {**CFG, "providers": {**CFG["providers"], "ollama": {**CFG["providers"]["ollama"],
+                                                              "default_max_tokens": 4096}}}
+    sent = []
+
+    def slow(url, json=None, headers=None):
+        raise httpx.ReadTimeout("timed out")
+    monkeypatch.setattr(llm._http, "post", slow)
+    llm._down_until.clear()
+    with pytest.raises(llm.ModelUnavailable):
+        llm.complete("small", {"messages": [{"role": "user", "content": "hi"}]}, cfg=cfg)
+    assert "ollama" not in llm._down_until          # circuit stays closed: other runs keep going
+
+    def ok(url, json=None, headers=None):
+        sent.append(json)
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "ok"}}],
+                                         "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
+    monkeypatch.setattr(llm._http, "post", ok)
+    llm.complete("small", {"messages": [{"role": "user", "content": "hi"}]}, cfg=cfg)
+    assert sent[-1]["max_tokens"] == 4096
+    llm.complete("small", {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 20}, cfg=cfg)
+    assert sent[-1]["max_tokens"] == 20
+    llm._down_until.clear()

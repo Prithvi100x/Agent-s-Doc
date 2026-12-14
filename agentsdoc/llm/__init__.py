@@ -136,13 +136,21 @@ def _call_provider(cfg: dict, entry: str, body: dict, headers: dict) -> dict:
     url = _expand(pcfg["base_url"]).rstrip("/") + "/chat/completions"
     payload = {k: v for k, v in body.items() if k not in ("stream",)}
     payload["model"] = model
+    # A small local model sometimes loops until the HTTP timeout (seen on the Mac: one Fixit call
+    # generated for 3 minutes). Cap the output when the caller did not.
+    if pcfg.get("default_max_tokens") and "max_tokens" not in payload and "max_completion_tokens" not in payload:
+        payload["max_tokens"] = int(pcfg["default_max_tokens"])
     if no_think(pcfg, model):
         payload["think"] = False   # honoured by Ollama versions that support it; ignored otherwise
         payload["messages"] = with_no_think(payload.get("messages") or [])
     try:
         r = _http.post(url, json=payload, headers={"Authorization": f"Bearer {key}"})
     except httpx.HTTPError as e:
-        _down_until[provider] = time.time() + 30
+        # A read timeout means the provider is up but this one answer was too slow: fail this call
+        # only. Opening the circuit here failed every other in-flight run too (a local Ollama serves
+        # several runs at once), turning one runaway generation into a whole eval of errors.
+        if not isinstance(e, httpx.ReadTimeout):
+            _down_until[provider] = time.time() + 30
         if provider == "ollama" and isinstance(e, httpx.ConnectError):
             raise ModelUnavailable(f"ollama: not reachable at {url.rsplit('/chat/', 1)[0]} "
                                    f"(start Ollama: open the app or run `ollama serve`)") from e
