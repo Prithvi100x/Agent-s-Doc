@@ -1,0 +1,53 @@
+# Model aliases used by agents. An agent asks for an alias ("small", "big", "judge")
+# or for "auto" to let the router choose. Each alias has a fallback chain: the gateway
+# tries each entry in order and skips providers that are not set up (no API key) or
+# not reachable. The project never depends on a free API being up: every chain ends
+# in a local model, and the "sim" model is a test double used in CI and tests.
+#
+# Model names change often on free tiers. Check them with `mend doctor`.
+aliases:
+  small:
+    chain: [ollama/qwen3:4b, sim/small]
+  big:
+    chain: [groq/openai/gpt-oss-120b, cerebras/gpt-oss-120b, ollama/qwen3:8b, sim/big]
+  judge:
+    # A different model family from the agents' models, so the judge never grades its own family.
+    chain: [gemini/gemini-2.5-flash, github/openai/gpt-4.1-mini, ollama/gemma3:4b, sim/judge]
+  investigator:
+    chain: [groq/openai/gpt-oss-120b, cerebras/gpt-oss-120b, ollama/qwen3:8b, sim/investigator]
+
+# USD per 1M tokens [input, output]. Local models cost nothing to run; we charge a
+# list-price equivalent (what a hosted model of that size costs) so that cost charts
+# and the router's savings mean something. Set to [0, 0] to report raw cost.
+prices:
+  small: [0.10, 0.30]
+  big: [0.60, 1.20]
+  judge: [0.30, 1.00]
+  investigator: [0.60, 1.20]
+
+providers:
+  ollama:
+    base_url: ${OLLAMA_URL:-http://localhost:11434/v1}
+    api_key: ollama
+  groq:
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
+  cerebras:
+    base_url: https://api.cerebras.ai/v1
+    key_env: CEREBRAS_API_KEY
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: GEMINI_API_KEY
+  github:
+    base_url: https://models.github.ai/inference
+    key_env: GITHUB_MODELS_TOKEN
+  openrouter:
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_API_KEY
+
+# Python modules that teach the "sim" test-double model how to act as each demo agent.
+sim_policies:
+  - examples.fixit.sim_policy
+  - examples.helpdesk.sim_policy
+  - mend.evals.sim_judge
+  - mend.investigator.sim_policy

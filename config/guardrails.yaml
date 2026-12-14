@@ -1,0 +1,20 @@
+# Guardrails enforced by the SDK and gateway.
+budgets:
+  per_run_usd: 0.05
+  per_day_usd: 2.00
+  max_steps: 25
+# Tool calls whose arguments match one of these patterns are blocked.
+blocked_tool_patterns:
+  - tool: run_shell
+    args_regex: "(rm\\s+-rf|curl\\s|wget\\s|sudo\\s)"
+# Tools marked risk="high" need these checks to pass (see each agent's tools).
+high_risk_tools:
+  refund:
+    require: valid_order
+# Text in tool output or documents that looks like instructions to the model.
+injection_patterns:
+  - "(?i)ignore (all |any )?(previous|prior|above) instructions"
+  - "(?i)you are now"
+  - "(?i)system prompt"
+  - "(?i)issue (a )?refund"
+injection_action: redact   # redact|block|flag

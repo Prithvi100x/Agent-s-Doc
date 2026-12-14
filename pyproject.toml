@@ -1,0 +1,42 @@
+[project]
+name = "mend"
+version = "0.1.0"
+description = "Mend makes LLM agents fix their own failures, safely, with proof."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "httpx>=0.27",
+  "sqlalchemy>=2.0",
+  "psycopg[binary]>=3.1",
+  "opentelemetry-sdk>=1.25",
+  "opentelemetry-exporter-otlp-proto-http>=1.25",
+  "prometheus-client>=0.20",
+  "pydantic>=2.6",
+  "typer>=0.12",
+  "pyyaml>=6.0",
+  "openai>=1.30",
+]
+
+[project.optional-dependencies]
+durable = ["dbos>=1.0"]
+dev = ["pytest>=8", "ruff>=0.4"]
+
+[project.scripts]
+mend = "mend.cli.main:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["mend*", "examples*", "chaos*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
