@@ -239,6 +239,10 @@ def check_ollama() -> list[Check]:
 
 
 MIN_OLLAMA_CTX = 16384
+# Above this the KV cache alone can need tens of GB: the Ollama app's own "Context length" setting
+# (up to 256k) overrides OLLAMA_CONTEXT_LENGTH, and qwen3:4b at 262144 took 43 GB on a 16 GB Mac
+# (spilling to the CPU and timing out every call).
+MAX_OLLAMA_CTX = 65536
 
 
 def ollama_context_lengths() -> dict[str, int | None] | None:
@@ -280,6 +284,14 @@ def check_ollama_context() -> Check:
         desc = ", ".join(f"{n}={'unknown' if c is None else c}" for n, c in small.items())
         return Check("ollama context", WARN, f"context length below {MIN_OLLAMA_CTX} or not reported ({desc}): "
                                              "long conversations get silently truncated; " + fix)
+    big = {n: c for n, c in ctx.items() if c is not None and c > MAX_OLLAMA_CTX}
+    if big:
+        desc = ", ".join(f"{n}={c}" for n, c in big.items())
+        return Check("ollama context", WARN, f"context length above {MAX_OLLAMA_CTX} ({desc}): the KV cache can "
+                                             "outgrow memory and push the model onto the CPU (`ollama ps` shows the "
+                                             "size). The Ollama app's Settings > Context length overrides "
+                                             "OLLAMA_CONTEXT_LENGTH: set it to 16k there, or quit the app and run "
+                                             f"`OLLAMA_CONTEXT_LENGTH={MIN_OLLAMA_CTX} ollama serve`")
     return Check("ollama context", OK, ", ".join(f"{n}={c}" for n, c in ctx.items()))
 
 

@@ -39,7 +39,20 @@ LlamaIndex `OpenAILike`, LiteLLM, `curl`). Optional headers make the data more u
 | `X-Agentsdoc-Task-Type` | lets the router learn per task type (`bugfix`, `support`, ...) |
 | `X-Agentsdoc-Hint: hard` | asks the router for the big model |
 
-Streaming (`stream=true`) is not supported yet; the gateway answers 400.
+A client that can set a base URL but no headers can name the agent in the URL instead:
+`base_url="http://localhost:8787/agent/my-agent/v1"` is the same as `X-Agentsdoc-Agent: my-agent`.
+
+Streaming (`stream=true`) is accepted, but the answer is not streamed token by token: the gateway makes the
+whole model call (it needs the full answer for cost, checks and the trace) and then sends it as Server-Sent
+Events (one content or tool-call chunk, the finish chunk, a usage chunk when `stream_options.include_usage`
+is set, then `[DONE]`). Clients that always stream, such as the Pablo coding agent, work unchanged:
+
+```bash
+pablo eval -m ollama/qwen3:4b-instruct --endpoint http://localhost:8787/agent/pablo/v1 --context 16384
+```
+
+Any `provider/model` name from `config/models.yaml`'s providers works as the model (here `ollama/...`), as well as
+the aliases.
 
 ## Runs, checks and self-healing: the SDK (3 more lines)
 
