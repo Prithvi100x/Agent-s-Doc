@@ -1,13 +1,13 @@
 """Phase 4 demo: a good fix steps up to 100% and is promoted; bad releases roll back on their own.
 
-Runs the real `mend` CLI commands in order and writes a Markdown run log:
+Runs the real `agentsdoc` CLI commands in order and writes a Markdown run log:
 
     python docs/results/phase4-demo.py --out docs/results/phase4-rollback.log.md
 
 Parts:
   1. The Phase 3 chain, short: chaos -> traffic -> detect -> learn -> confirm -> investigate ->
      gate (prompt fix only, a fixed golden sample) -> a human approves -> canary at 5%.
-  2. The good release: traffic batches + `mend release tick` until the controller has stepped
+  2. The good release: traffic batches + `agentsdoc release tick` until the controller has stepped
      5 -> 25 -> 50 -> 100% and promoted it (proposal "released", incident "fixed").
   3. A deliberately bad config (Fixit's prompt without any "run the tests" instruction),
      released by hand at 5% with the default policy: the shadow replay of recent tasks
@@ -15,9 +15,9 @@ Parts:
   4. The same bad config with shadow replay switched off, started at 25%: live canary
      traffic alone triggers the rollback (failure-rate test).
 
-It always uses the sim model (MEND_BACKEND=sim, a deterministic test double), a fresh
+It always uses the sim model (AGENTSDOC_BACKEND=sim, a deterministic test double), a fresh
 SQLite database in a temp dir and a private copy of config/, so it never touches your live
-config or database. The `mend approve` / `mend release start` steps are scripted stand-ins for
+config or database. The `agentsdoc approve` / `agentsdoc release start` steps are scripted stand-ins for
 the person who runs the demo (identity: git config user.name or $USER).
 """
 from __future__ import annotations
@@ -53,48 +53,48 @@ def main() -> None:
     ap.add_argument("--max-ticks", type=int, default=14)
     a = ap.parse_args()
 
-    work = Path(tempfile.mkdtemp(prefix="mend-p4-demo-"))
+    work = Path(tempfile.mkdtemp(prefix="agentsdoc-p4-demo-"))
     shutil.copytree(ROOT / "config", work / "config")
-    os.environ.update({"MEND_DB_URL": f"sqlite:///{work / 'mend.db'}", "MEND_BACKEND": "sim",
-                       "MEND_GATEWAY_URL": "embedded", "MEND_TRACING": "0", "MEND_CONFIG_DIR": str(work / "config"),
-                       "MEND_SIM_DELAY": "0"})
-    os.environ.pop("MEND_INVESTIGATOR_DB_URL", None)
+    os.environ.update({"AGENTSDOC_DB_URL": f"sqlite:///{work / 'agentsdoc.db'}", "AGENTSDOC_BACKEND": "sim",
+                       "AGENTSDOC_GATEWAY_URL": "embedded", "AGENTSDOC_TRACING": "0", "AGENTSDOC_CONFIG_DIR": str(work / "config"),
+                       "AGENTSDOC_SIM_DELAY": "0"})
+    os.environ.pop("AGENTSDOC_INVESTIGATOR_DB_URL", None)
     sys.path.insert(0, str(ROOT))
 
     from typer.testing import CliRunner
 
-    from mend import db, detector, investigator
-    from mend.cli.main import app
-    from mend.detector import learn
-    from mend.release import controller
+    from agentsdoc import db, detector, investigator
+    from agentsdoc.cli.main import app
+    from agentsdoc.detector import learn
+    from agentsdoc.release import controller
 
     log: list[str] = []
     cli = CliRunner()
     t_start = time.time()
     c = str(a.concurrency)
 
-    def mend(*args: str, note: str | None = None) -> str:
+    def agentsdoc(*args: str, note: str | None = None) -> str:
         t0 = time.time()
         res = cli.invoke(app, list(args), catch_exceptions=False)
         out = "\n".join(ln for ln in res.output.rstrip().splitlines()
                         if not ln.startswith("WARNING opentelemetry"))   # tracer re-init noise from CliRunner
         shown = " ".join(x if " " not in x else repr(x) for x in args)
-        print(f"$ mend {shown}\n{out}\n", flush=True)
+        print(f"$ agentsdoc {shown}\n{out}\n", flush=True)
         if note:
             log.append(note)
-        log.append(f"```\n$ mend {shown}        # {time.time() - t0:.0f}s\n{out}\n```")
+        log.append(f"```\n$ agentsdoc {shown}        # {time.time() - t0:.0f}s\n{out}\n```")
         if res.exit_code != 0:
             log.append(f"(exit code {res.exit_code})")
         return out
 
     def traffic(seed: int, n: int | None = None, note: str | None = None) -> str:
-        return mend("traffic", "run", "-n", str(n or a.batch), "-a", "fixit", "-c", c, "--seed", str(seed),
+        return agentsdoc("traffic", "run", "-n", str(n or a.batch), "-a", "fixit", "-c", c, "--seed", str(seed),
                     "--exclude-sets", "golden", note=note)
 
     def release_until_done(rid: str, seed0: int, label: str) -> dict:
         for i in range(a.max_ticks):
             traffic(seed0 + i)
-            mend("release", "tick", rid[:8], "-c", c)
+            agentsdoc("release", "tick", rid[:8], "-c", c)
             rel = controller.get_release(rid)
             if rel["status"] != "active":
                 return rel
@@ -111,25 +111,25 @@ def main() -> None:
 
     # -- 0. history -----------------------------------------------------------------------
     traffic(1, note="## 0. Some normal traffic first (the shadow replay draws on recent real/traffic tasks)")
-    mend("release", "policy", note="The release policy (settings_kv `release:policy`, a protected table):")
+    agentsdoc("release", "policy", note="The release policy (settings_kv `release:policy`, a protected table):")
 
     # -- 1. the Phase 3 chain, short ------------------------------------------------------------
-    mend("chaos", "start", "truncate_output", "--target", "fixit:run_tests", "--minutes", "60",
+    agentsdoc("chaos", "start", "truncate_output", "--target", "fixit:run_tests", "--minutes", "60",
          note="## 1. A fault, caught and turned into a gated, approved prompt fix (Phase 3, abbreviated)")
     traffic(11, n=24)
-    mend("chaos", "stop")
-    mend("detect")
+    agentsdoc("chaos", "stop")
+    agentsdoc("detect")
     inc = detector.list_incidents()[0]
-    mend("learn", inc["id"][:8], "--max-cases", "3")
+    agentsdoc("learn", inc["id"][:8], "--max-cases", "3")
     parents = [x["id"] for x in learn.incident_cases(inc["id"]) if x["status"] == "quarantined" and not x["variant_of"]]
-    mend("confirm", *parents[:2], "--seed", "1")
-    mend("investigate", inc["id"][:8])
+    agentsdoc("confirm", *parents[:2], "--seed", "1")
+    agentsdoc("investigate", inc["id"][:8])
     prompt = [p for p in investigator.list_proposals(inc["id"]) if p["type"] == "prompt"]
     if not prompt:
         raise SystemExit("the investigator proposed no prompt fix")
     pid = prompt[0]["id"]
-    mend("gate", pid[:8], "--concurrency", c, "--golden-limit", str(a.golden_limit))
-    out = mend("approve", pid[:8], "--reason", "summary-line rule passed the gate (sim); start the canary",
+    agentsdoc("gate", pid[:8], "--concurrency", c, "--golden-limit", str(a.golden_limit))
+    out = agentsdoc("approve", pid[:8], "--reason", "summary-line rule passed the gate (sim); start the canary",
                note="A human approves the prompt fix; approvals.start_release creates the canary at 5%:")
     rel = controller.list_releases("active", "fixit")
     if not rel:
@@ -137,17 +137,17 @@ def main() -> None:
     good = rel[0]["id"]
 
     # -- 2. good release -----------------------------------------------------------------------
-    log.append("## 2. The good fix: traffic + `mend release tick` until promoted\n\nThe first tick runs the shadow "
+    log.append("## 2. The good fix: traffic + `agentsdoc release tick` until promoted\n\nThe first tick runs the shadow "
                "replay (the last 30 distinct tasks, both versions, same seed, dry-run). With >= 20 shadow pairs the "
                "controller needs 5 live canary runs per step instead of 20.")
-    mend("release", "status")
+    agentsdoc("release", "status")
     traffic(100)
-    mend("release", "tick", good[:8], "-c", c)
-    mend("release", "status", note="`mend release status` after the first tick (canary vs baseline with 95% Wilson "
+    agentsdoc("release", "tick", good[:8], "-c", c)
+    agentsdoc("release", "status", note="`agentsdoc release status` after the first tick (canary vs baseline with 95% Wilson "
                                    "intervals, the shadow pairs, and the next action):")
     release_until_done(good, 101, "good")
-    mend("release", "status", "--all")
-    mend("chain", inc["id"][:8], note="The linked chain now ends in a promoted release, and the incident is fixed:")
+    agentsdoc("release", "status", "--all")
+    agentsdoc("chain", inc["id"][:8], note="The linked chain now ends in a promoted release, and the incident is fixed:")
 
     # -- 3. bad release, default policy (shadow on) -----------------------------------------------
     bad = work / "bad-config"
@@ -156,21 +156,21 @@ def main() -> None:
                "`bad-config` is a copy of the live config whose Fixit prompt has no instruction to run the "
                "tests (every line containing \"run the tests\" removed). Without it the sim agent often claims "
                "a fix without verifying it.")
-    mend("release", "start", "--from-config", str(bad), "--agent", "fixit")
+    agentsdoc("release", "start", "--from-config", str(bad), "--agent", "fixit")
     rid = controller.list_releases("active", "fixit")[0]["id"]
     release_until_done(rid, 200, "bad-shadow")
-    mend("release", "status", "--all")
+    agentsdoc("release", "status", "--all")
 
     # -- 4. bad release, live evidence only ----------------------------------------------------
     log.append("## 4. The same bad change with shadow replay off: live canary traffic alone triggers the rollback\n\n"
                "Started at 25% by hand so a 40-run batch gives the canary enough runs (at 5% it would take a few "
                "hundred runs; that is why shadow replay exists).")
-    mend("release", "policy", "--set", "shadow_tasks=0")
-    mend("release", "start", "--from-config", str(bad), "--agent", "fixit", "--percent", "25")
+    agentsdoc("release", "policy", "--set", "shadow_tasks=0")
+    agentsdoc("release", "start", "--from-config", str(bad), "--agent", "fixit", "--percent", "25")
     rid2 = controller.list_releases("active", "fixit")[0]["id"]
     release_until_done(rid2, 300, "bad-live")
-    mend("release", "policy", "--set", "shadow_tasks=30")
-    mend("release", "status", "--all", note="## 5. All releases")
+    agentsdoc("release", "policy", "--set", "shadow_tasks=30")
+    agentsdoc("release", "status", "--all", note="## 5. All releases")
 
     log.append(f"\nTotal wall time: {time.time() - t_start:.0f}s.")
     a.out.write_text("\n\n".join(log) + "\n")

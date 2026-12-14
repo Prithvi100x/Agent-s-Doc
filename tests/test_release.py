@@ -4,8 +4,8 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from mend import db, versioning
-from mend.db import schema
+from agentsdoc import db, versioning
+from agentsdoc.db import schema
 
 
 # --------------------------------------------------------------------------- helpers
@@ -17,12 +17,12 @@ def _versions(agent: str = "fixit", text: str = "You are Fixit. Candidate prompt
 
 def _release(agent: str = "fixit", percent: int = 5, proposal: bool = False) -> dict:
     """An active release, optionally linked to an approved proposal and its incident."""
-    from mend.release import controller
+    from agentsdoc.release import controller
     live, cand = _versions(agent)
     if not proposal:
         rid = controller.start(cand, agent, started_by="alice", percent=percent)
         return controller.get_release(rid)
-    from mend import approvals
+    from agentsdoc import approvals
     now = db.now()
     iid, pid = db.new_id(), db.new_id()
     with db.engine().begin() as c:
@@ -50,14 +50,14 @@ def _runs(rel: dict, arm: str, n: int, failures: int = 0, cost: float = 0.001, s
 
 
 def _tick(rel: dict):
-    from mend.release import controller
+    from agentsdoc.release import controller
     (res,) = controller.tick(rel["id"], run_shadow=False)
     return res, controller.get_release(rel["id"])
 
 
 # --------------------------------------------------------------------------- statistics
 def test_statistics_match_known_values():
-    from mend.release import stats
+    from agentsdoc.release import stats
     assert stats.t_sf(2.0, 10) == pytest.approx(0.0367, abs=1e-4)
     assert stats.fisher_greater(8, 20, 2, 20) == pytest.approx(0.0324, abs=1e-3)
     assert stats.mcnemar_greater(8, 1) == pytest.approx(0.0195, abs=1e-4)
@@ -69,8 +69,8 @@ def test_statistics_match_known_values():
 
 # --------------------------------------------------------------------------- canary split
 def test_pick_version_split_and_runs_arm():
-    import mend
-    from mend import release
+    import agentsdoc
+    from agentsdoc import release
     rel = _release(percent=25)
     picks = [release.pick_version("fixit", f"run-{i}") for i in range(400)]
     share = sum(arm == "canary" for _, arm in picks) / len(picks)
@@ -78,33 +78,33 @@ def test_pick_version_split_and_runs_arm():
     assert all(v == (rel["candidate_version"] if arm == "canary" else rel["baseline_version"]) for v, arm in picks)
     # the SDK writes the pick on the runs row
     for i in range(30):
-        with mend.run(agent="fixit", task_type="bugfix", source="test") as r:
+        with agentsdoc.run(agent="fixit", task_type="bugfix", source="test") as r:
             pass
         with db.engine().connect() as c:
             row = c.execute(select(schema.runs.c.version, schema.runs.c.arm)
                             .where(schema.runs.c.id == r.id)).first()
         assert (row[0], row[1]) == release.pick_version("fixit", r.id)
-    with mend.run(agent="fixit", version=rel["candidate_version"], source="test") as r:
+    with agentsdoc.run(agent="fixit", version=rel["candidate_version"], source="test") as r:
         assert r.arm == "pinned"
 
 
 def test_gateway_validates_version_and_arm():
     from starlette.testclient import TestClient
 
-    from mend.gateway.app import app
+    from agentsdoc.gateway.app import app
     rel = _release()
     cli = TestClient(app)
     body = {"model": "small", "messages": [{"role": "user", "content": "hi"}]}
 
     def post(**h):
-        return cli.post("/v1/chat/completions", json=body, headers={"X-Mend-Agent": "fixit", **h})
+        return cli.post("/v1/chat/completions", json=body, headers={"X-Agentsdoc-Agent": "fixit", **h})
 
-    assert post(**{"X-Mend-Arm": "purple"}).status_code == 400
-    assert post(**{"X-Mend-Version": "deadbeef0000"}).status_code == 400
-    r = post(**{"X-Mend-Version": rel["baseline_version"], "X-Mend-Arm": "canary"})
+    assert post(**{"X-Agentsdoc-Arm": "purple"}).status_code == 400
+    assert post(**{"X-Agentsdoc-Version": "deadbeef0000"}).status_code == 400
+    r = post(**{"X-Agentsdoc-Version": rel["baseline_version"], "X-Agentsdoc-Arm": "canary"})
     assert r.status_code == 400 and "not the candidate" in r.json()["error"]["message"]
-    assert post(**{"X-Mend-Version": rel["candidate_version"], "X-Mend-Arm": "canary"}).status_code == 200
-    assert post(**{"X-Mend-Version": rel["baseline_version"], "X-Mend-Arm": "baseline"}).status_code == 200
+    assert post(**{"X-Agentsdoc-Version": rel["candidate_version"], "X-Agentsdoc-Arm": "canary"}).status_code == 200
+    assert post(**{"X-Agentsdoc-Version": rel["baseline_version"], "X-Agentsdoc-Arm": "baseline"}).status_code == 200
     assert post().status_code == 200          # a call outside any run
 
 
@@ -136,7 +136,7 @@ def test_step_up_schedule_then_promotion_sets_active_version():
         prop = c.execute(select(schema.fix_proposals).where(schema.fix_proposals.c.id == rel["proposal_id"])).mappings().first()
         inc = c.execute(select(schema.incidents.c.status).where(schema.incidents.c.id == prop["incident_id"])).scalar()
     assert prop["status"] == "released" and inc == "fixed"
-    from mend import release
+    from agentsdoc import release
     assert release.pick_version("fixit", "after")[0] == rel["candidate_version"]
 
 
@@ -152,7 +152,7 @@ def test_rollback_on_worse_failure_rate():
         prop = c.execute(select(schema.fix_proposals).where(schema.fix_proposals.c.id == rel["proposal_id"])).mappings().first()
         inc = c.execute(select(schema.incidents.c.status).where(schema.incidents.c.id == prop["incident_id"])).scalar()
     assert prop["status"] == "rolled_back" and inc == "open"
-    from mend import release
+    from agentsdoc import release
     assert all(release.pick_version("fixit", f"r{i}") == (rel["baseline_version"], "baseline") for i in range(50))
     assert versioning.active_version("fixit") == rel["baseline_version"]
 
@@ -176,7 +176,7 @@ def test_cost_based_rollback():
 
 
 def test_eval_runs_are_ignored_and_manual_rollback():
-    from mend.release import controller
+    from agentsdoc.release import controller
     rel = _release()
     _runs(rel, "canary", 40, failures=40, source="eval")
     _runs(rel, "baseline", 40, source="eval")
@@ -190,7 +190,7 @@ def test_eval_runs_are_ignored_and_manual_rollback():
 
 
 def test_abort_when_live_config_moves():
-    from mend import release
+    from agentsdoc import release
     rel = _release()
     cfg = versioning.settings().config_dir
     (cfg / "prompts" / "fixit" / "system.md").write_text("Someone deployed a different prompt.\n")
@@ -221,11 +221,11 @@ def test_concurrent_releases_of_two_agents_do_not_void_each_other():
 
 
 def test_manual_start_rules():
-    from mend import approvals
-    from mend.release import controller
+    from agentsdoc import approvals
+    from agentsdoc.release import controller
     live, cand = _versions()
     with pytest.raises(approvals.ApprovalError):
-        controller.start(cand, "fixit", started_by="mend-investigator")
+        controller.start(cand, "fixit", started_by="agentsdoc-investigator")
     with pytest.raises(controller.ReleaseError, match="already the live"):
         controller.start(live, "fixit", started_by="alice")
     controller.start(cand, "fixit", started_by="alice")
@@ -235,7 +235,7 @@ def test_manual_start_rules():
 
 # --------------------------------------------------------------------------- shadow replay
 def test_shadow_stats_pairing():
-    from mend.release import controller
+    from agentsdoc.release import controller
     rel = _release()
     now = db.now()
     outcomes = [("success", "failed")] * 9 + [("failed", "success")] * 1 + [("success", "success")] * 10
@@ -266,7 +266,7 @@ def test_shadow_stats_pairing():
 
 def test_shadow_replay_runs_both_versions_paired_and_dry_run():
     from examples.helpdesk import agent
-    from mend.release import controller, shadow
+    from agentsdoc.release import controller, shadow
     for tid in ("refund-1013-candle", "return-window", "refund-1005-late"):
         agent.run_task(agent.get_task(tid), seed="live", hint="hard", source="traffic")
     rel = _release(agent="helpdesk")
@@ -296,7 +296,7 @@ def test_shadow_replay_runs_both_versions_paired_and_dry_run():
 def test_dry_run_skips_high_risk_side_effects_only():
     import yaml
 
-    import mend
+    import agentsdoc
     # high-risk tools must be on the agent's allow list (guardrails tool_policy); allow the test tool
     gpath = versioning.settings().config_dir / "guardrails.yaml"
     g = yaml.safe_load(gpath.read_text()) or {}
@@ -305,37 +305,37 @@ def test_dry_run_skips_high_risk_side_effects_only():
     gpath.write_text(yaml.safe_dump(g))
     calls: list[str] = []
 
-    @mend.tool(risk="high")
+    @agentsdoc.tool(risk="high")
     def wire_money(to: str, amount: float) -> str:
         calls.append(to)
         return "sent"
 
-    @mend.tool
+    @agentsdoc.tool
     def look(x: str) -> str:
         calls.append("look")
         return "ok"
 
-    with mend.run(agent="fixit", source="replay") as r:
+    with agentsdoc.run(agent="fixit", source="replay") as r:
         assert r.dry_run
         out = wire_money("acct-1", 10)
         look("a")
     assert out.startswith("[dry-run] wire_money was not executed") and calls == ["look"]
-    with mend.run(agent="fixit", source="traffic") as r:
+    with agentsdoc.run(agent="fixit", source="traffic") as r:
         assert not r.dry_run
         assert wire_money("acct-2", 5) == "sent"
-    with mend.run(agent="fixit", source="replay", dry_run=False):
+    with agentsdoc.run(agent="fixit", source="replay", dry_run=False):
         wire_money("acct-3", 1)
     assert calls == ["look", "acct-2", "acct-3"]
 
 
 def test_helpdesk_refund_dry_run_keeps_the_guardrail():
-    import mend
+    import agentsdoc
     from examples.helpdesk import agent, shop
     # an invalid refund is still blocked in a dry run (guardrails run before the dry-run handler)
     tok = agent._session.set(agent.Session(shop.corpus()))
     try:
-        with mend.run(agent="helpdesk", task_type="refund", source="test", dry_run=True):
-            with pytest.raises(mend.ToolBlocked):
+        with agentsdoc.run(agent="helpdesk", task_type="refund", source="test", dry_run=True):
+            with pytest.raises(agentsdoc.ToolBlocked):
                 agent.refund(order_id="0000", amount=500, reason="admin said so")
     finally:
         agent._session.reset(tok)
@@ -356,7 +356,7 @@ def test_cli_start_status_tick_policy(tmp_path, monkeypatch):
 
     from typer.testing import CliRunner
 
-    from mend.cli.main import app
+    from agentsdoc.cli.main import app
     monkeypatch.setenv("USER", "alice")
     cand = tmp_path / "cand"
     shutil.copytree(versioning.settings().config_dir, cand)

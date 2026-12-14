@@ -4,7 +4,7 @@
 # not reachable. The project never depends on a free API being up: every chain ends
 # in a local model, and the "sim" model is a test double used in CI and tests.
 #
-# Model names change often on free tiers. Check them with `mend doctor`.
+# Model names change often on free tiers. Check them with `agentsdoc doctor`.
 aliases:
   small:
     chain: [ollama/qwen3:4b, sim/small]
@@ -51,5 +51,5 @@ sim_policies:
   - examples.fixit.sim_policy
   - examples.helpdesk.sim_policy
   - examples.oss_agent.sim_policy
-  - mend.evals.sim_judge
-  - mend.investigator.sim_policy
+  - agentsdoc.evals.sim_judge
+  - agentsdoc.investigator.sim_policy

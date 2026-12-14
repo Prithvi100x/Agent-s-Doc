@@ -1,13 +1,13 @@
 # Router v1: plain rules. The first matching rule wins; otherwise "default".
 # Features the gateway sees: task_type, prompt_tokens, turn (number of model calls so
-# far in this run), tools (number of tools offered), hint (optional X-Mend-Hint header).
+# far in this run), tools (number of tools offered), hint (optional X-Agentsdoc-Hint header).
 # Rules use only these generic features, never task ids or task content.
 # Evidence for the bugfix rules: docs/results/routing-v1.md (sim model; rerun on real models
-# with `mend eval-routing --agent fixit --set golden`).
+# with `agentsdoc eval-routing --agent fixit --set golden`).
 # Router v2 (config/router_v2.json, docs/results/routing-v2.md) beats these rules on held-out tasks (sim)
 # but is NOT switched on yet: it removes failures that the self-healing demos and their tests rely on.
-# To switch: `mend router apply` (adds `classifier: router_v2.json` and drops the bugfix-* rules, which
-# would otherwise run before the classifier); retrain with `mend router train -a fixit -a helpdesk -a oss`.
+# To switch: `agentsdoc router apply` (adds `classifier: router_v2.json` and drops the bugfix-* rules, which
+# would otherwise run before the classifier); retrain with `agentsdoc router train -a fixit -a helpdesk -a oss`.
 default: small
 rules:
   - name: long-context

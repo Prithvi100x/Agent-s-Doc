@@ -4,7 +4,7 @@ Ledger answers questions about a household's monthly spending with three tools
 (list_categories, get_spending, calculate). The data is fixed and small so that every task
 has an exact numeric answer that a program check can verify.
 
-Task types (used by the router as X-Mend-Task-Type):
+Task types (used by the router as X-Agentsdoc-Task-Type):
     lookup     one value                       "How much did we spend on dining in 2026-03?"
     aggregate  a sum of several values         "Total for groceries and transport in 2026-02?"
     compare    a difference between two values "How much more on utilities in 2026-04 than 2026-01?"
@@ -124,7 +124,7 @@ def expected(needed: list[tuple[str, str]], op: str) -> float:
 
 
 def load_tasks(sets: list[str] | None = None, tags: list[str] | None = None) -> list[dict]:
-    """The Ledger task bank in the format documented in mend/agents.py."""
+    """The Ledger task bank in the format documented in agentsdoc/agents.py."""
     out = []
     for tid, set_name, ttype, question, needed, op in _TASKS:
         task = {"id": f"oss/{tid}", "agent": "oss", "task_type": ttype,

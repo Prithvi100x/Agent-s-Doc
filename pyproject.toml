@@ -1,7 +1,7 @@
 [project]
-name = "mend"
+name = "agentsdoc"
 version = "0.1.0"
-description = "Mend makes LLM agents fix their own failures, safely, with proof."
+description = "Agent’s Doc makes LLM agents fix their own failures, safely, with proof."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -27,14 +27,14 @@ oss = ["openai-agents>=0.2"]
 dev = ["pytest>=8", "ruff>=0.4"]
 
 [project.scripts]
-mend = "mend.cli.main:app"
+agentsdoc = "agentsdoc.cli.main:app"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["mend*", "examples*", "chaos*"]
+include = ["agentsdoc*", "examples*", "chaos*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

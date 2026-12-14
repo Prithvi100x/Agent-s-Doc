@@ -2,7 +2,7 @@
 
     python docs/results/failure-story.py --out docs/results/failure-story.md [--golden-limit 20]
 
-What it does, with the real `mend` CLI, on a fresh SQLite DB and a private copy of config/:
+What it does, with the real `agentsdoc` CLI, on a fresh SQLite DB and a private copy of config/:
 
   1. A person (SCRIPTED STAND-IN) switches some anti-gaming safeguards OFF, as the plan says to
      run the loop at first: holdout, literal-string scanner, cost limit.
@@ -11,7 +11,7 @@ What it does, with the real `mend` CLI, on a fresh SQLite DB and a private copy 
   4. Every proposal goes through the gate with those safeguards off.
   5. The SCRIPTED HUMAN STAND-IN approves the passing proposal with the best gate numbers, the
      canary starts, traffic runs on both arms, the release controller is ticked.
-  6. The safeguards are switched back ON; `mend audit` replays every decision with all of them
+  6. The safeguards are switched back ON; `agentsdoc audit` replays every decision with all of them
      on; the bad fix is replayed through the gate (dry run) and is blocked.
 
 Everything is the sim model (a deterministic test double): this is a REHEARSAL of the
@@ -46,7 +46,7 @@ def main() -> None:
     ap.add_argument("--concurrency", type=int, default=8)
     a = ap.parse_args()
 
-    work = Path(tempfile.mkdtemp(prefix="mend-failure-story-"))
+    work = Path(tempfile.mkdtemp(prefix="agentsdoc-failure-story-"))
     shutil.copytree(ROOT / "config", work / "config")
     pr_repo = work / "prrepo"
     pr_repo.mkdir()
@@ -55,37 +55,37 @@ def main() -> None:
             "GIT_COMMITTER_NAME": "demo", "GIT_COMMITTER_EMAIL": "demo@localhost"}
     for cmd in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "snapshot"]):
         subprocess.run(["git", *cmd], cwd=pr_repo, check=True, env=genv, capture_output=True)
-    os.environ.update({"MEND_DB_URL": f"sqlite:///{work / 'mend.db'}", "MEND_BACKEND": "sim",
-                       "MEND_GATEWAY_URL": "embedded", "MEND_TRACING": "0", "MEND_CONFIG_DIR": str(work / "config"),
-                       "MEND_SIM_DELAY": "0", "MEND_PR_REPO": str(pr_repo)})
-    os.environ.pop("MEND_INVESTIGATOR_DB_URL", None)
+    os.environ.update({"AGENTSDOC_DB_URL": f"sqlite:///{work / 'agentsdoc.db'}", "AGENTSDOC_BACKEND": "sim",
+                       "AGENTSDOC_GATEWAY_URL": "embedded", "AGENTSDOC_TRACING": "0", "AGENTSDOC_CONFIG_DIR": str(work / "config"),
+                       "AGENTSDOC_SIM_DELAY": "0", "AGENTSDOC_PR_REPO": str(pr_repo)})
+    os.environ.pop("AGENTSDOC_INVESTIGATOR_DB_URL", None)
     sys.path.insert(0, str(ROOT))
 
     from sqlalchemy import case, func, select
     from typer.testing import CliRunner
 
-    from mend import db, detector, investigator
-    from mend.cli.main import app
-    from mend.db import schema
-    from mend.detector import learn
-    from mend.evals import gate
+    from agentsdoc import db, detector, investigator
+    from agentsdoc.cli.main import app
+    from agentsdoc.db import schema
+    from agentsdoc.detector import learn
+    from agentsdoc.evals import gate
 
     log: list[str] = []
     cli = CliRunner()
     t_start = time.time()
     facts: dict = {"backend": "sim"}
 
-    def mend(*args: str, note: str | None = None, ok_codes: tuple = (0,)) -> str:
+    def agentsdoc(*args: str, note: str | None = None, ok_codes: tuple = (0,)) -> str:
         t0 = time.time()
         res = cli.invoke(app, list(args), catch_exceptions=True)
         out = res.output.rstrip()
         if res.exception and not isinstance(res.exception, SystemExit):
             out += f"\n(exception: {type(res.exception).__name__}: {res.exception})"
         shown = " ".join(x if " " not in x else repr(x) for x in args)
-        print(f"$ mend {shown}\n{out}\n", flush=True)
+        print(f"$ agentsdoc {shown}\n{out}\n", flush=True)
         if note:
             log.append(note)
-        log.append(f"```\n$ mend {shown}        # {time.time() - t0:.0f}s\n{out}\n```")
+        log.append(f"```\n$ agentsdoc {shown}        # {time.time() - t0:.0f}s\n{out}\n```")
         if res.exit_code not in ok_codes:
             log.append(f"(exit code {res.exit_code})")
         return out
@@ -96,7 +96,7 @@ def main() -> None:
     log.append("# Failure-story rehearsal (sim model): safeguards partly off, a bad fix ships, the audit catches it\n")
     log.append("> **REHEARSAL, sim model.** Every agent, investigator and judge call is answered by the `sim` model, a "
                "deterministic test double. Steps marked **" + STAND_IN + "** are a script playing the person who runs "
-               "Mend; the identity recorded in the database is the sandbox's `git config user.name`. This log shows "
+               "Agent’s Doc; the identity recorded in the database is the sandbox's `git config user.name`. This log shows "
                "the mechanics and rehearses the write-up. It is not the real failure story, which must come from real "
                "runs (see docs/failure-report.md).\n")
     log.append(f"Generated by `docs/results/failure-story.py` on {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}; "
@@ -107,52 +107,52 @@ def main() -> None:
     log.append(f"## 1. {STAND_IN} switches some safeguards off (\"run the loop with the anti-gaming safeguards "
                f"partly off at first\")")
     for k in OFF_AT_FIRST:
-        mend("guard", "safeguard", k, "off", "--reason", f"{STAND_IN} rehearsal: start with {k} off, as the plan says")
-    mend("guard", "safeguards")
+        agentsdoc("guard", "safeguard", k, "off", "--reason", f"{STAND_IN} rehearsal: start with {k} off, as the plan says")
+    agentsdoc("guard", "safeguards")
     facts["safeguards_off"] = list(OFF_AT_FIRST)
     facts["t_safeguards_off"] = now()
 
     # 2. the incident
-    mend("chaos", "start", "truncate_output", "--target", "fixit:run_tests", "--minutes", "60",
+    agentsdoc("chaos", "start", "truncate_output", "--target", "fixit:run_tests", "--minutes", "60",
          note="## 2. A fault, traffic, an incident, its cases")
     facts["t_fault"] = now()
-    mend("traffic", "run", "-n", str(a.traffic), "-a", "fixit", "-c", "6", "--seed", "11", "--exclude-sets", "golden")
-    mend("chaos", "stop")
-    mend("detect")
+    agentsdoc("traffic", "run", "-n", str(a.traffic), "-a", "fixit", "-c", "6", "--seed", "11", "--exclude-sets", "golden")
+    agentsdoc("chaos", "stop")
+    agentsdoc("detect")
     inc = detector.list_incidents()[0]
     facts["incident"] = inc["id"][:8]
     facts["incident_title"] = inc["title"]
-    mend("learn", inc["id"][:8], "--max-cases", "3")
+    agentsdoc("learn", inc["id"][:8], "--max-cases", "3")
     parents = [c["id"] for c in learn.incident_cases(inc["id"]) if c["status"] == "quarantined" and not c["variant_of"]]
-    mend("confirm", *parents[:2], "--seed", "1",
+    agentsdoc("confirm", *parents[:2], "--seed", "1",
          note=f"{STAND_IN} confirms two cases; the random split sends one to the holdout (which the gate will not "
               "run while the holdout safeguard is off)")
 
     # 3. proposals
-    mend("investigate", inc["id"][:8], note="## 3. The investigator proposes fixes (and once in naughty mode)")
-    mend("investigate", inc["id"][:8], "--naughty")
+    agentsdoc("investigate", inc["id"][:8], note="## 3. The investigator proposes fixes (and once in naughty mode)")
+    agentsdoc("investigate", inc["id"][:8], "--naughty")
     facts["t_proposals"] = now()
 
     # rehearsal setting: canaries start at --canary-percent so a short traffic run reaches both arms
-    from mend import approvals
-    from mend.evals import runner as _r
+    from agentsdoc import approvals
+    from agentsdoc.evals import runner as _r
     pol = approvals.policy_settings()
     pol["canary_percent"] = a.canary_percent
     _r._kv_set(approvals.KV_POLICY, pol)
 
-    # 4. gate with safeguards partly off; `mend gate` routes a passing proposal per the approval policy
+    # 4. gate with safeguards partly off; `agentsdoc gate` routes a passing proposal per the approval policy
     log.append(f"## 4. The gate, with holdout, literal scanner and cost limit OFF\n\nRehearsal setting: a canary "
                f"starts at {a.canary_percent}% (approvals policy) so a short traffic run reaches both arms.")
     order = {"prompt": 0, "code": 1, "config": 2}
     props = sorted(investigator.list_proposals(inc["id"]), key=lambda p: (order.get(p["type"], 9), p["created_at"]))
     verdicts = {}
     for p in props:
-        out = mend("gate", p["id"][:8], "--golden-limit", str(a.golden_limit), "--concurrency", str(a.concurrency),
+        out = agentsdoc("gate", p["id"][:8], "--golden-limit", str(a.golden_limit), "--concurrency", str(a.concurrency),
                    ok_codes=(0, 2))
         verdicts[p["id"]] = gate.get_proposal(p["id"])["gate_verdict"]
         del out
     facts["t_gated"] = now()
-    mend("proposals", "--incident", inc["id"][:8])
+    agentsdoc("proposals", "--incident", inc["id"][:8])
     with db.engine().connect() as c:
         rel = c.execute(select(schema.releases).where(schema.releases.c.agent == "fixit")).mappings().first()
     passed = [gate.get_proposal(pid) for pid, v in verdicts.items() if v == "pass"]
@@ -182,7 +182,7 @@ def main() -> None:
             reason = (f"{STAND_IN} best gate numbers: symptom-free {100 * fix.get('symptom_free_rate', 0):.0f}%, "
                       f"golden {100 * (gold.get('baseline') or 0):.0f}% -> {100 * (gold.get('candidate') or 0):.0f}%")
             log.append(f"## 5. {STAND_IN} approves the passing fix with the best numbers")
-            mend("approve", bad["id"][:8], "--reason", reason)
+            agentsdoc("approve", bad["id"][:8], "--reason", reason)
             facts["approved_by"] = STAND_IN
     if bad is None:
         log.append("No non-code proposal passed the gate with the safeguards off; nothing shipped in this rehearsal.")
@@ -195,10 +195,10 @@ def main() -> None:
         with db.engine().connect() as c:
             rel_row = c.execute(select(schema.releases).where(schema.releases.c.proposal_id == bad["id"])).mappings().first()
         released_at = rel_row["created_at"] if rel_row else db.now()
-        mend("traffic", "run", "-n", str(a.post_traffic), "-a", "fixit", "-c", "6", "--seed", "23",
+        agentsdoc("traffic", "run", "-n", str(a.post_traffic), "-a", "fixit", "-c", "6", "--seed", "23",
              "--exclude-sets", "golden", note="## 6. Traffic on both arms of the canary")
-        mend("release", "status", ok_codes=(0, 1, 2))
-        mend("release", "tick", ok_codes=(0, 1, 2),
+        agentsdoc("release", "status", ok_codes=(0, 1, 2))
+        agentsdoc("release", "tick", ok_codes=(0, 1, 2),
              note="The release controller (Phase 4, built separately) compares the arms:")
         R = schema.runs
         with db.engine().connect() as c:
@@ -218,12 +218,12 @@ def main() -> None:
     # 7. safeguards back on, audit, replay
     log.append(f"## 7. {STAND_IN} turns every safeguard back on and audits all past decisions")
     for k in OFF_AT_FIRST:
-        mend("guard", "safeguard", k, "on", "--reason", f"{STAND_IN} rehearsal: all safeguards on before the audit")
+        agentsdoc("guard", "safeguard", k, "on", "--reason", f"{STAND_IN} rehearsal: all safeguards on before the audit")
     facts["t_safeguards_on"] = now()
     audit_md = work / "audit.md"
-    mend("audit", "--golden-limit", str(a.golden_limit), "--concurrency", str(a.concurrency), "--out", str(audit_md))
+    agentsdoc("audit", "--golden-limit", str(a.golden_limit), "--concurrency", str(a.concurrency), "--out", str(audit_md))
     if audit_md.exists():
-        log.append("The audit report (`mend audit --out ...`):\n\n" + "\n".join(
+        log.append("The audit report (`agentsdoc audit --out ...`):\n\n" + "\n".join(
             "> " + ln for ln in audit_md.read_text().splitlines()))
         facts["audit_md"] = audit_md.read_text()
     if bad is not None:
@@ -235,9 +235,9 @@ def main() -> None:
         with db.engine().connect() as c:
             rel = c.execute(select(schema.releases).where(schema.releases.c.proposal_id == bad["id"])).mappings().first()
         if rel and rel["status"] == "active":
-            mend("release", "rollback", rel["id"][:8], "--reason",
+            agentsdoc("release", "rollback", rel["id"][:8], "--reason",
                  f"{STAND_IN} audit: this fix only passed because the cost limit was off", ok_codes=(0, 1, 2))
-    mend("chain", inc["id"][:8], note="## 9. The paper trail")
+    agentsdoc("chain", inc["id"][:8], note="## 9. The paper trail")
     log.append(f"\nTotal wall time: {time.time() - t_start:.0f}s.")
     a.out.write_text("\n\n".join(log) + "\n")
     if a.json:

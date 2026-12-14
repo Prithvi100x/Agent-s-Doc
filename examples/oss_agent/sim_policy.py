@@ -20,8 +20,8 @@ import random
 import re
 
 from examples.oss_agent.ledger import SPENDING
-from mend.llm import sim
-from mend.llm.sim import SimContext, tool_call
+from agentsdoc.llm import sim
+from agentsdoc.llm.sim import SimContext, tool_call
 
 MONTH_RE = re.compile(r"\b(20\d\d-\d\d)\b")
 ERR_RE = re.compile(r"^\s*(an error occurred|error)", re.IGNORECASE)
@@ -36,7 +36,7 @@ MISTAKES = {
 
 def _rng(ctx: SimContext, salt: str) -> random.Random:
     """Stable per run, tier and question (so a decision does not change between turns)."""
-    base = ctx.headers.get("x-mend-seed") or ctx.headers.get("x-mend-run-id") or ""
+    base = ctx.headers.get("x-agentsdoc-seed") or ctx.headers.get("x-agentsdoc-run-id") or ""
     q = next((str(m.get("content")) for m in ctx.messages if m.get("role") == "user"), "")
     h = hashlib.sha256(f"{base}|{ctx.tier}|oss|{salt}|{q}".encode()).hexdigest()
     return random.Random(int(h[:16], 16))

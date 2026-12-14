@@ -1,14 +1,14 @@
 """End-to-end check of the trace pipeline: SDK -> gateway -> OTel Collector -> Tempo.
 
-Prerequisites: `mend up` and `mend gateway` running, MEND_GATEWAY_URL=http://localhost:8787 and
-MEND_DB_URL pointing at the compose Postgres. Then:
+Prerequisites: `agentsdoc up` and `agentsdoc gateway` running, AGENTSDOC_GATEWAY_URL=http://localhost:8787 and
+AGENTSDOC_DB_URL pointing at the compose Postgres. Then:
 
     python deploy/smoke_trace.py            # 3 runs, then verify each trace in Tempo
     python deploy/smoke_trace.py --runs 5
 
-For each run it makes two chat calls through the gateway and one @mend.tool call, then fetches
+For each run it makes two chat calls through the gateway and one @agentsdoc.tool call, then fetches
 the trace by runs.trace_id from Tempo's HTTP API and checks that one trace holds the SDK's
-invoke_agent and execute_tool spans AND the gateway's chat spans, with token and mend.cost.usd
+invoke_agent and execute_tool spans AND the gateway's chat spans, with token and agentsdoc.cost.usd
 attributes. Runs are recorded with source="eval" and task_type="smoke" so dashboards can tell
 them apart from real use. Exit code 0 only when every trace checks out.
 """
@@ -21,20 +21,20 @@ import time
 
 import httpx
 
-import mend
-from mend import db, telemetry
-from mend.config import settings
-from mend.db import schema
+import agentsdoc
+from agentsdoc import db, telemetry
+from agentsdoc.config import settings
+from agentsdoc.db import schema
 
 
-@mend.tool(risk="low")
+@agentsdoc.tool(risk="low")
 def lookup_doc(topic: str) -> str:
     """A harmless tool so the trace has an execute_tool span."""
     return f"doc for {topic}: restart the service, then re-run the tests."
 
 
 def one_run(i: int) -> str:
-    with mend.run(agent="smoke", task_type="smoke", task_id=f"smoke-{i}", task_input={"i": i},
+    with agentsdoc.run(agent="smoke", task_type="smoke", task_id=f"smoke-{i}", task_input={"i": i},
                   source="eval") as run:
         client = run.client()
         run.step()
@@ -102,7 +102,7 @@ def verify(run_id: str, tempo: str) -> bool:
     spans = spans_of(trace)
     for svc, name, a in spans:
         keys = {k: a[k] for k in ("gen_ai.operation.name", "gen_ai.usage.input_tokens",
-                                  "gen_ai.usage.output_tokens", "mend.cost.usd", "gen_ai.tool.name",
+                                  "gen_ai.usage.output_tokens", "agentsdoc.cost.usd", "gen_ai.tool.name",
                                   "gen_ai.response.model") if k in a}
         print(f"  [{svc}] {name}  {keys}")
     names = [n for _, n, _ in spans]
@@ -113,10 +113,10 @@ def verify(run_id: str, tempo: str) -> bool:
             ok = False
     agent = next((a for _, n, a in spans if n.startswith("invoke_agent")), {})
     chats = [a for _, n, a in spans if n.startswith("chat")]
-    if "mend.cost.usd" not in agent or "gen_ai.usage.input_tokens" not in agent:
+    if "agentsdoc.cost.usd" not in agent or "gen_ai.usage.input_tokens" not in agent:
         print("  FAIL invoke_agent span lacks tokens/cost")
         ok = False
-    if not chats or not all("mend.cost.usd" in a and "gen_ai.usage.output_tokens" in a for a in chats):
+    if not chats or not all("agentsdoc.cost.usd" in a and "gen_ai.usage.output_tokens" in a for a in chats):
         print("  FAIL chat spans lack tokens/cost")
         ok = False
     print("  OK" if ok else "  FAILED")
@@ -126,15 +126,15 @@ def verify(run_id: str, tempo: str) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--tempo", default=os.environ.get("MEND_TEMPO_URL", "http://localhost:3200"))
+    ap.add_argument("--tempo", default=os.environ.get("AGENTSDOC_TEMPO_URL", "http://localhost:3200"))
     args = ap.parse_args()
     s = settings()
     if s.gateway_url == "embedded":
-        print("set MEND_GATEWAY_URL=http://localhost:8787 (and run `mend gateway`) so the gateway's spans "
+        print("set AGENTSDOC_GATEWAY_URL=http://localhost:8787 (and run `agentsdoc gateway`) so the gateway's spans "
               "come from a separate process", file=sys.stderr)
         return 2
     if s.backend == "sim":
-        print("note: MEND_BACKEND=sim in this process; the gateway's own backend decides the model")
+        print("note: AGENTSDOC_BACKEND=sim in this process; the gateway's own backend decides the model")
     ids = [one_run(i) for i in range(args.runs)]
     telemetry.flush()
     time.sleep(3)  # collector batch timeout (2s) + Tempo ingest

@@ -10,28 +10,28 @@ with DBOS 3.7.0 and Postgres 16.16 (`postgres:16.16-alpine`).
 ## How it works (one paragraph)
 
 `examples/fixit/durable.py` runs one Fixit task as a DBOS workflow. The Fixit loop is unchanged. Its
-model calls and tool calls go through `mend.durable.call(...)`, which turns each one into a DBOS
-step whose result is checkpointed in Postgres (schema `dbos` inside the Mend database). After a
+model calls and tool calls go through `agentsdoc.durable.call(...)`, which turns each one into a DBOS
+step whose result is checkpointed in Postgres (schema `dbos` inside the Agent's Doc database). After a
 `kill -9`, a new process launches DBOS. DBOS finds the PENDING workflow and runs the agent code
 again, but every checkpointed step returns its recorded result instead of running. So the model
 calls that already finished are not sent (or paid for) again, and the tool calls that already
-finished are not run again. Fixit's workspace lives in `MEND_DURABLE_DIR/fixit/<workflow id>`, so
-file edits made before the crash are still on disk. The Mend run id is chosen in the first
+finished are not run again. Fixit's workspace lives in `AGENTSDOC_DURABLE_DIR/fixit/<workflow id>`, so
+file edits made before the crash are still on disk. The Agent's Doc run id is chosen in the first
 checkpointed step, so the resumed run continues the same `runs` row. `durable_runs` links the
 workflow to its run and counts resumes and replayed steps.
 
 ## Demo against Postgres (exact commands and output)
 
 ```bash
-docker run -d --name mend-durable-pg -e POSTGRES_USER=mend -e POSTGRES_PASSWORD=mend \
-  -e POSTGRES_DB=mend -p 55432:5432 postgres:16.16-alpine
+docker run -d --name agentsdoc-durable-pg -e POSTGRES_USER=agentsdoc -e POSTGRES_PASSWORD=agentsdoc \
+  -e POSTGRES_DB=agentsdoc -p 55432:5432 postgres:16.16-alpine
 source .venv/bin/activate
-export MEND_DB_URL=postgresql+psycopg://mend:mend@localhost:55432/mend MEND_BACKEND=sim \
-       MEND_TRACING=0 MEND_SIM_DELAY=0 MEND_DURABLE_DIR=/tmp/pgdemo-state
+export AGENTSDOC_DB_URL=postgresql+psycopg://agentsdoc:agentsdoc@localhost:55432/agentsdoc AGENTSDOC_BACKEND=sim \
+       AGENTSDOC_TRACING=0 AGENTSDOC_SIM_DELAY=0 AGENTSDOC_DURABLE_DIR=/tmp/pgdemo-state
 ```
 
-(This sandbox has no `mend` script in the venv, so these commands use `python -m mend.cli.main` for
-`mend`. On the Mac, type `mend durable ...`.)
+(This sandbox has no `agentsdoc` script in the venv, so these commands use `python -m agentsdoc.cli.main` for
+`agentsdoc`. On the Mac, type `agentsdoc durable ...`.)
 
 ### 1. Start a task and kill -9 it after 3 tool calls
 
@@ -49,11 +49,11 @@ exit status: 137
 ### 2. What the database holds after the crash
 
 ```
-$ mend durable list
+$ agentsdoc durable list
 workflow                         status     run          run status resumes replayed  task                     updated (UTC)
 demo-pg-1                        PENDING    2978ec85ec   running          0        0  fixit/bank-002           2026-12-14 10:34:02
-$ mend durable steps demo-pg-1
-   1  mend.run.begin               2026-12-14 10:34:02      43 ms
+$ agentsdoc durable steps demo-pg-1
+   1  agentsdoc.run.begin               2026-12-14 10:34:02      43 ms
    2  fixit.workspace              2026-12-14 10:34:02       5 ms
    3  model                        2026-12-14 10:34:03      67 ms
    4  tool:run_tests               2026-12-14 10:34:04     342 ms
@@ -70,9 +70,9 @@ $ psql: select id, status, steps from runs; select step, tool, status from tool_
 ### 3. Restart: the run resumes and finishes
 
 ```
-$ mend durable resume
+$ agentsdoc durable resume
 demo-pg-1: run 2978ec85ecda41de8fc4d8624730cd99 status success resumed=True [sim model]
-$ mend durable list
+$ agentsdoc durable list
 workflow                         status     run          run status resumes replayed  task                     updated (UTC)
 demo-pg-1                        SUCCESS    2978ec85ec   success          1        7  fixit/bank-002           2026-12-14 10:34:10
 ```
@@ -96,16 +96,16 @@ demo-pg-1                        SUCCESS    2978ec85ec   success          1     
  workflow_id | run_id                           | status  | resumes | replayed_steps
  demo-pg-1   | 2978ec85ecda41de8fc4d8624730cd99 | success |       1 |              7
 
- dbos.workflow_status: demo-pg-1 | SUCCESS | recovery_attempts 2 | application_version mend-durable-1
+ dbos.workflow_status: demo-pg-1 | SUCCESS | recovery_attempts 2 | application_version agentsdoc-durable-1
 ```
 
 `latency_ms` runs from the first start to the end, so it includes the time the process was dead.
 The resumed half of the run gets a new trace id, because the crashed process never exported its root
-span. The run's span carries `mend.durable.resumed=true` and `mend.durable.replayed_steps`.
+span. The run's span carries `agentsdoc.durable.resumed=true` and `agentsdoc.durable.replayed_steps`.
 
 ### 5. A kill with no pause (the agent is mid-flight)
 
-The sim model was slowed with `MEND_SIM_DELAY=0.5`. A shell loop watched `dbos.operation_outputs`
+The sim model was slowed with `AGENTSDOC_SIM_DELAY=0.5`. A shell loop watched `dbos.operation_outputs`
 and sent `kill -9` as soon as 2 tool steps were checkpointed. By the time the signal landed there
 were 3:
 
@@ -128,7 +128,7 @@ Each tool step again has exactly one `tool_calls` row.
 ## Automated test (SQLite)
 
 `tests/test_durable.py` runs the same scenario in subprocesses, on SQLite. The DBOS system database
-is `<mend.db>.dbos.sqlite`; DBOS 3.x supports SQLite system databases.
+is `<agentsdoc.db>.dbos.sqlite`; DBOS 3.x supports SQLite system databases.
 
 - `test_crash_resume_sqlite_exact_point`: start the run with `--pause-after-tools 3`. Poll the DBOS
   `operation_outputs` table until 3 `tool:*` checkpoints exist, send SIGKILL, run `resume`, and check:
@@ -150,16 +150,16 @@ Result: `python -m pytest tests/test_durable.py` gives 7 passed in about 21 s. A
 I made replayed tool steps run their function again. The crash tests then failed, so they really
 detect re-execution.
 
-## Overhead (measured with `mend durable bench`, 200 steps of 2 KB each)
+## Overhead (measured with `agentsdoc durable bench`, 200 steps of 2 KB each)
 
 | system DB | checkpoint overhead per step | DBOS launch | RSS after import + launch | idle CPU after launch |
 |---|---|---|---|---|
 | SQLite file | 3.0 ms | 0.04 s | +28 MB (54 to 82 MB) | 0.7 % of one core |
-| Postgres 16 (same DB as Mend) | 6.3 ms | 0.11 s | +29 MB (54 to 83 MB) | 1.7 % of one core |
+| Postgres 16 (same DB as Agent's Doc) | 6.3 ms | 0.11 s | +29 MB (54 to 83 MB) | 1.7 % of one core |
 
 - Background threads: about 7 daemon threads (notification listener, queue, background jobs,
   scheduler). Each wakes up about once a second.
-- Mend does not start DBOS's admin server, Conductor, or OTLP export.
+- Agent's Doc does not start DBOS's admin server, Conductor, or OTLP export.
 - DBOS keeps no in-memory state per workflow beyond the running ones.
 - Postgres connections: a pool of 4 (`sys_db_pool_size`), plus one LISTEN connection.
 
@@ -170,14 +170,14 @@ milliseconds per checkpoint is well under 1 % of that.
 
 ```bash
 # terminal 1: start a task (sim: slow it down so the kill is visible; Ollama is slow enough already)
-export MEND_SIM_DELAY=1.5        # only with MEND_BACKEND=sim; say "sim model" on screen
+export AGENTSDOC_SIM_DELAY=1.5        # only with AGENTSDOC_BACKEND=sim; say "sim model" on screen
 python -m examples.fixit.durable run bank-002 --workflow-id video-1 --seed 7
 # terminal 2: watch the checkpoints, then kill -9 the python process when a few tool calls are done
-watch -n0.5 'mend durable steps video-1'
+watch -n0.5 'agentsdoc durable steps video-1'
 pkill -9 -f "workflow-id video-1"
-mend durable list                 # video-1 PENDING, run status running
-mend durable resume video-1       # same run id, finishes, resumes=1
-mend durable steps video-1        # steps before the kill were checkpointed once and replayed, not re-run
+agentsdoc durable list                 # video-1 PENDING, run status running
+agentsdoc durable resume video-1       # same run id, finishes, resumes=1
+agentsdoc durable steps video-1        # steps before the kill were checkpointed once and replayed, not re-run
 ```
 
 ## Limits (honest list)
@@ -187,7 +187,7 @@ mend durable steps video-1        # steps before the kill were checkpointed once
   yet checkpointed. On replay it reports "snippet not found", and the agent sees that error.
 - The workflow code must make the same calls in the same order on replay. The agent loop is
   deterministic given recorded model outputs. A code change that reorders steps needs a new
-  `MEND_DURABLE_APP_VERSION`, and DBOS only recovers workflows recorded under the current one.
+  `AGENTSDOC_DURABLE_APP_VERSION`, and DBOS only recovers workflows recorded under the current one.
 - Launching DBOS recovers every PENDING workflow of this executor, not only the one named in
   `resume <id>`.
 - The time the process was dead counts in the run's `latency_ms`.

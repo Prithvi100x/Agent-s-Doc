@@ -10,7 +10,7 @@ per call, and find where it breaks.
 
 ## Decision
 
-`loadtest/loadgen.py`: an asyncio + httpx generator (httpx is already a Mend dependency) that replays a corpus of
+`loadtest/loadgen.py`: an asyncio + httpx generator (httpx is already an Agent's Doc dependency) that replays a corpus of
 ~1,000 chat requests captured from demo-agent runs (Fixit, Helpdesk, Ledger; sim model) at fixed concurrency levels and records every latency exactly.
 `loadtest/locustfile.py` replays the same corpus for people who prefer Locust.
 

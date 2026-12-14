@@ -1,16 +1,16 @@
-# Nightly chaos plan, read by `mend chaos schedule --plan taskbank/chaos-plan.yaml`.
+# Nightly chaos plan, read by `agentsdoc chaos schedule --plan taskbank/chaos-plan.yaml`.
 #
-# Each run of `mend chaos schedule` starts ONE fault, picked at random (by weight) from the list
+# Each run of `agentsdoc chaos schedule` starts ONE fault, picked at random (by weight) from the list
 # below. The pick is seeded by the date (or --seed), so re-running it on the same night picks the
 # same fault, and every started fault records the plan entry and seed in its params (_plan).
-# Every injection is a row in chaos_events: the answer key for `mend chaos report`.
+# Every injection is a row in chaos_events: the answer key for `agentsdoc chaos report`.
 #
 # Run it at night alongside synthetic traffic, after the traffic loop starts, e.g. cron:
-#   10 2 * * * cd "$MEND_HOME" && .venv/bin/mend chaos schedule --plan taskbank/chaos-plan.yaml >> logs/chaos.log 2>&1
-#   10 4 * * * cd "$MEND_HOME" && .venv/bin/mend chaos schedule --plan taskbank/chaos-plan.yaml --seed-offset 1 >> logs/chaos.log 2>&1
-# (launchd: copy deploy/schedule/com.mend.traffic.plist and change the program arguments.)
+#   10 2 * * * cd "$AGENTSDOC_HOME" && .venv/bin/agentsdoc chaos schedule --plan taskbank/chaos-plan.yaml >> logs/chaos.log 2>&1
+#   10 4 * * * cd "$AGENTSDOC_HOME" && .venv/bin/agentsdoc chaos schedule --plan taskbank/chaos-plan.yaml --seed-offset 1 >> logs/chaos.log 2>&1
+# (launchd: copy deploy/schedule/com.agentsdoc.traffic.plist and change the program arguments.)
 #
-# Faults (see mend/chaos/__init__.py): tool faults truncate_output, slow_tool, flaky_tool,
+# Faults (see agentsdoc/chaos/__init__.py): tool faults truncate_output, slow_tool, flaky_tool,
 # malformed_output, inject_doc (target "<agent>:<tool>"); model faults weak_model, vague_prompt
 # (target "<agent>"). Loop/budget baits are task-level: see the budget_trap tasks in the Helpdesk
 # adversarial set.

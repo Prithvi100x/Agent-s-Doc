@@ -10,7 +10,7 @@ Traces must be stored and viewable step by step, on the same 16 GB laptop as a l
 ## Decision
 
 OpenTelemetry Collector -> **Grafana Tempo** (768 MB memory cap), viewed in Grafana next to the Postgres and
-Prometheus panels. Spans follow the OpenTelemetry GenAI conventions (pinned to 1.37.0) plus `mend.cost.usd`.
+Prometheus panels. Spans follow the OpenTelemetry GenAI conventions (pinned to 1.37.0) plus `agentsdoc.cost.usd`.
 
 Rejected: **self-hosted Langfuse** (needs Postgres, Redis, ClickHouse, blob storage and two app containers: too
 much beside a model on 16 GB; a good later option on a bigger machine); **building a trace store** (no value

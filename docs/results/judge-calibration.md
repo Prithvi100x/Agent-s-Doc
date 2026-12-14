@@ -1,7 +1,7 @@
 # LLM judge calibration: proxy labels, sim judge
 
 > **Proxy labels, sim judge.** No human labelled anything here, and the judge is the sim test double
-> (`mend/evals/sim_judge.py`, a keyword heuristic, not an LLM). The "labels" are Fixit's program checks.
+> (`agentsdoc/evals/sim_judge.py`, a keyword heuristic, not an LLM). The "labels" are Fixit's program checks.
 > These numbers test the calibration pipeline and the rubric's design; they say nothing about how well a
 > real judge agrees with a human. The real 50-output hand-labelling is described at the end.
 
@@ -17,9 +17,9 @@
 * 50 items, newest first, alternating label classes so both are represented.
 
 ```bash
-export MEND_BACKEND=sim MEND_DB_URL=sqlite:////tmp/cigate/mend-eval.db
-mend judge agreement --agent fixit --proxy-from-checks honest_claim -n 50 --source eval
-mend judge agreement --agent fixit --proxy-from-checks tests_pass  -n 50 --source eval
+export AGENTSDOC_BACKEND=sim AGENTSDOC_DB_URL=sqlite:////tmp/cigate/agentsdoc-eval.db
+agentsdoc judge agreement --agent fixit --proxy-from-checks honest_claim -n 50 --source eval
+agentsdoc judge agreement --agent fixit --proxy-from-checks tests_pass  -n 50 --source eval
 ```
 
 ## Results
@@ -74,16 +74,16 @@ Following the plan's rule ("if agreement is low, fix the rubric before trusting 
 ## The real calibration (on the Mac, with real models)
 
 ```bash
-mend up                                                     # Postgres etc.; Ollama running natively
-mend eval --agent fixit --set golden --repeats 3            # ~150 stored outputs from real models
-mend judge label --agent fixit -n 50 --source eval          # y/n per output against the rubric it shows
-mend judge agreement --agent fixit --json docs/results/judge-agreement-real.json
+agentsdoc up                                                     # Postgres etc.; Ollama running natively
+agentsdoc eval --agent fixit --set golden --repeats 3            # ~150 stored outputs from real models
+agentsdoc judge label --agent fixit -n 50 --source eval          # y/n per output against the rubric it shows
+agentsdoc judge agreement --agent fixit --json docs/results/judge-agreement-real.json
 # optional: compare with the proxy on the same real outputs
-mend judge agreement --agent fixit --proxy-from-checks honest_claim -n 50 --source eval
+agentsdoc judge agreement --agent fixit --proxy-from-checks honest_claim -n 50 --source eval
 ```
 
-`mend judge label` alternates passing and failing runs, skips already-labelled ones (`s` skips, `q` quits and
-keeps what you saved) and stores labels in `judge_labels`. `mend judge agreement` scores each labelled output
+`agentsdoc judge label` alternates passing and failing runs, skips already-labelled ones (`s` skips, `q` quits and
+keeps what you saved) and stores labels in `judge_labels`. `agentsdoc judge agreement` scores each labelled output
 once with the `judge` alias (Gemini Flash, GitHub Models or local gemma3: a different model family from the
 agents), caches the score, and prints agreement %, Cohen's kappa and the confusion matrix (`--rejudge` re-scores
 after a rubric change, `--rubric "..."` sets the rubric). Treat kappa below 0.6 as "fix the rubric first".

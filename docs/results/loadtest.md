@@ -10,7 +10,7 @@
 | | before the fix | after the fix (1 worker) |
 |---|---:|---:|
 | added latency per call, p50 / p95 / p99 (concurrency 1) | 13.1 / 22.0 / 27.8 ms | **6.8 / 11.4 / 13.7 ms** |
-| gateway's own time per call (its `mend_gateway_overhead_seconds` histogram, mean) | 12.9 ms | 6.2 ms |
+| gateway's own time per call (its `agentsdoc_gateway_overhead_seconds` histogram, mean) | 12.9 ms | 6.2 ms |
 | max throughput, sim model (no model latency) | ~65-80 req/s | ~120-135 req/s |
 | with a 300 ms model: throughput at 32 concurrent calls | **3.1 req/s** (calls run one at a time) | **72 req/s** (direct to the model: 86-90) |
 | with a 300 ms model: p95 at 8 concurrent calls | 2,622 ms | 365 ms (direct: 323 ms) |
@@ -26,7 +26,7 @@ throughput was stuck at 1/0.3 s = 3.1 req/s whatever the concurrency, and latenc
 second agent would have waited for the first agent's call to finish. The sim model (instant) hid this in every
 earlier test.
 
-**The fix (in `mend/gateway/app.py`, all tests pass):** run the model call and the DB write in the threadpool
+**The fix (in `agentsdoc/gateway/app.py`, all tests pass):** run the model call and the DB write in the threadpool
 (`await run_in_threadpool(...)`), write the `llm_calls` row and the router's `route_features` row in one
 transaction (one commit instead of two), parse `routing.yaml` once per (immutable) config version instead of on
 every call, and re-parse `models.yaml` only when the file changes. After it, the gateway tracks the direct model
@@ -44,16 +44,16 @@ this is two orders of magnitude of headroom.
 
 * Corpus: 1,000 chat requests recorded from real agent runs (sim model): 561 from Fixit, 347 from Helpdesk and
   92 from the OpenAI-Agents-SDK Ledger agent. Real message histories with tool schemas; request bodies p50 4.8 KB,
-  p95 8.6 KB, max 16.8 KB. Each request carries `X-Mend-Run-Id` (a fresh id per recorded run), `X-Mend-Version`
-  (a registered config version, like SDK runs) and `X-Mend-Task-Type`; model `auto`, so every call is routed.
+  p95 8.6 KB, max 16.8 KB. Each request carries `X-Agentsdoc-Run-Id` (a fresh id per recorded run), `X-Agentsdoc-Version`
+  (a registered config version, like SDK runs) and `X-Agentsdoc-Task-Type`; model `auto`, so every call is routed.
   On replay the agent header is `loadtest`, so the sim answers with its cheap generic policy: the test measures
   the gateway, not the Fixit sim's pytest subprocesses.
-* Gateway: `uvicorn mend.gateway.app:app`, 1 worker (4 in the last table), Postgres 16.16 in Docker
-  (`synchronous_commit=on`), tracing off (`MEND_TRACING=0`; with tracing on, spans are batched to the OTLP
+* Gateway: `uvicorn agentsdoc.gateway.app:app`, 1 worker (4 in the last table), Postgres 16.16 in Docker
+  (`synchronous_commit=on`), tracing off (`AGENTSDOC_TRACING=0`; with tracing on, spans are batched to the OTLP
   collector off the request path).
 * Baselines: (1) the sim model called in-process (no HTTP), (2) `loadtest/sim_server.py`, a bare FastAPI/uvicorn
   model server (same HTTP stack, same single worker, no routing/DB/metrics). "Added latency" = gateway minus (2).
-* Model latency: for phase C the gateway runs with `MEND_BACKEND=local` and `OLLAMA_URL` pointing at
+* Model latency: for phase C the gateway runs with `AGENTSDOC_BACKEND=local` and `OLLAMA_URL` pointing at
   `sim_server.py` with `MOCK_LATENCY_S=0.3`, an upstream that answers in 300 ms and serves calls concurrently,
   like a hosted API or a GPU server.
 * Load generator: `loadtest/loadgen.py`, asyncio + httpx, closed loop (each of `c` workers sends the next request
@@ -61,7 +61,7 @@ this is two orders of magnitude of headroom.
   4 x c). Breaking point = error rate > 1% or p95 > 10x the p95 at concurrency 1.
 * Why not Locust or k6: Locust brings ~25 packages (gevent, Flask, pyzmq) and monkey-patches the interpreter; k6
   is a separate binary that would need the corpus re-encoded. The asyncio generator needs nothing beyond httpx
-  (already a Mend dependency) and records every latency exactly. `loadtest/locustfile.py` replays the same
+  (already an Agent's Doc dependency) and records every latency exactly. `loadtest/locustfile.py` replays the same
   corpus for people who prefer Locust.
 
 ## Phase A: added latency, concurrency 1, 1,000 requests each
@@ -87,7 +87,7 @@ same Postgres, 300 calls each; ranges are over three runs, some while other work
 | write `llm_calls` (own commit) + `route_features` (own commit) | 2.2-3.3 ms + 3.3 ms | 3.5-4.7 ms (one commit) |
 | daily budget check (`guardrails.day_budget_block`, DB reads) | 1.4-1.9 ms | 1.4-1.9 ms (unchanged) |
 | routing features + router | 0.07 ms | 0.07 ms |
-| `X-Mend-Version` check, chaos lookup | < 0.01 ms (cached) | < 0.01 ms |
+| `X-Agentsdoc-Version` check, chaos lookup | < 0.01 ms (cached) | < 0.01 ms |
 
 (Without a version header the gateway resolves the on-disk config instead, `versioning.sync_disk()`, which costs
 3.5-5.0 ms per call; the SDK always sends one, so the corpus does too.)
@@ -140,7 +140,7 @@ model and Postgres).
 | 300 ms model, 32 callers: req/s / p95 | 72 / 601 ms | 72 / 618 ms |
 
 On this 4-core box four workers help only up to the point where the machine itself is saturated; on the Mac,
-`uvicorn mend.gateway.app:app --workers 2` is a reasonable setting if several agents run at once. (The
+`uvicorn agentsdoc.gateway.app:app --workers 2` is a reasonable setting if several agents run at once. (The
 `/metrics` overhead histogram is per worker, so it is not reported for the 4-worker run.)
 
 ## What was not changed, and why
@@ -151,20 +151,20 @@ On this 4-core box four workers help only up to the point where the machine itse
 * The daily-budget check (1.4-1.9 ms, DB reads on every call with a version header) belongs to the guardrails
   module; caching its spend total for a second or two would remove most of it.
 * The provider client is still synchronous httpx in the threadpool (40 threads by default). Moving
-  `mend.llm` to an async client would remove the thread hop and the pool limit; it is a larger change to a
+  `agentsdoc.llm` to an async client would remove the thread hop and the pool limit; it is a larger change to a
   shared module.
 
 ## Rerun
 
 ```bash
-docker run -d --name mend-loadtest-pg -p 127.0.0.1:5433:5432 -e POSTGRES_USER=mend \
-  -e POSTGRES_PASSWORD=mend -e POSTGRES_DB=mend postgres:16.16-alpine
+docker run -d --name agentsdoc-loadtest-pg -p 127.0.0.1:5433:5432 -e POSTGRES_USER=agentsdoc \
+  -e POSTGRES_PASSWORD=agentsdoc -e POSTGRES_DB=agentsdoc postgres:16.16-alpine
 python -m loadtest.loadgen corpus --n 1000                 # ~4 min: records the request corpus
 python -m loadtest.run_all --out loadtest/out/after.json   # phases A, B, C (~10 min)
 python -m loadtest.run_all --workers 4 --out loadtest/out/after-w4.json
-docker rm -f mend-loadtest-pg
+docker rm -f agentsdoc-loadtest-pg
 ```
 
-On the Mac, also try the real path: `mend gateway` with Ollama, and
+On the Mac, also try the real path: `agentsdoc gateway` with Ollama, and
 `python -m loadtest.loadgen ramp --url http://127.0.0.1:8787 --levels 1,2,4,8` while a few agents run.
 Raw results of the three runs above (every number in this page): `docs/results/loadtest.json`.

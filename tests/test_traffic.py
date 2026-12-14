@@ -7,9 +7,9 @@ import types
 from sqlalchemy import select
 from typer.testing import CliRunner
 
-from mend import agents as registry
-from mend import db, traffic
-from mend.db import schema
+from agentsdoc import agents as registry
+from agentsdoc import db, traffic
+from agentsdoc.db import schema
 
 
 def test_pick_is_seeded_and_respects_exclusions():
@@ -55,7 +55,7 @@ def test_loop_mode_runs_batches_and_sleeps():
 
 
 def test_cli_traffic_run():
-    from mend.cli.main import app
+    from agentsdoc.cli.main import app
     res = CliRunner().invoke(app, ["traffic", "run", "--n", "2", "--agents", "fixit", "--seed", "1",
                                    "--concurrency", "1"])
     assert res.exit_code == 0, res.output

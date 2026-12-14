@@ -1,19 +1,19 @@
-"""Ledger: an agent built with the OpenAI Agents SDK (`openai-agents`, MIT), run through Mend.
+"""Ledger: an agent built with the OpenAI Agents SDK (`openai-agents`, MIT), run through Agent’s Doc.
 
 This is the "bring your own framework" example: the agent is ordinary Agents SDK code
-(Agent + function_tool + Runner). Adding Mend takes three small changes, marked [MEND] below:
+(Agent + function_tool + Runner). Adding Agent’s Doc takes three small changes, marked [AGENTSDOC] below:
 
-  1. the SDK's OpenAI client points at the Mend gateway (run.async_client() = AsyncOpenAI with
-     base_url=<gateway>/v1 and the run headers), and the model name is "auto" so Mend's router
+  1. the SDK's OpenAI client points at the Agent’s Doc gateway (run.async_client() = AsyncOpenAI with
+     base_url=<gateway>/v1 and the run headers), and the model name is "auto" so Agent’s Doc's router
      picks small or big per call;
-  2. each tool function is also wrapped with @mend.tool (spans, tool_calls rows, chaos, guardrails);
-  3. the task runs inside `with mend.run(...)`, which records the run and its program checks.
+  2. each tool function is also wrapped with @agentsdoc.tool (spans, tool_calls rows, chaos, guardrails);
+  3. the task runs inside `with agentsdoc.run(...)`, which records the run and its program checks.
 
 The SDK's own tracing (which would upload traces to OpenAI) is turned off: everything stays local.
 
 Install the optional extra first:  pip install -e '.[oss]'
 Usage:
-    MEND_BACKEND=sim python -m examples.oss_agent.agent dining-mar
+    AGENTSDOC_BACKEND=sim python -m examples.oss_agent.agent dining-mar
     python -m examples.oss_agent.agent util-jan-apr          # real models via Ollama
 """
 from __future__ import annotations
@@ -36,13 +36,13 @@ try:
         set_tracing_disabled,
     )
     from agents.exceptions import AgentsException, MaxTurnsExceeded
-except ImportError as e:  # the registry (mend.agents.available) skips this agent when the extra is missing
+except ImportError as e:  # the registry (agentsdoc.agents.available) skips this agent when the extra is missing
     raise ImportError("examples.oss_agent needs the OpenAI Agents SDK: pip install -e '.[oss]' "
                       "(or pip install openai-agents)") from e
 
 from sqlalchemy import select
 
-import mend
+import agentsdoc
 from examples.oss_agent.ledger import (  # noqa: F401
     BUDGETS,
     MONTHS,
@@ -52,8 +52,8 @@ from examples.oss_agent.ledger import (  # noqa: F401
     safe_eval,
     spending,
 )
-from mend import db
-from mend.db import schema
+from agentsdoc import db
+from agentsdoc.db import schema
 
 AGENT = "oss"
 MAX_TURNS = 12
@@ -66,19 +66,19 @@ DEFAULT_INSTRUCTIONS = (
     "Finish with one short sentence and a last line of the form 'ANSWER: <number>' (no currency sign)."
 )
 
-set_tracing_disabled(True)   # never send traces to OpenAI's servers; Mend traces locally
+set_tracing_disabled(True)   # never send traces to OpenAI's servers; Agent’s Doc traces locally
 
 
-# --------------------------------------------------------------------------- tools ([MEND] 2: @mend.tool)
+# --------------------------------------------------------------------------- tools ([AGENTSDOC] 2: @agentsdoc.tool)
 @function_tool
-@mend.tool
+@agentsdoc.tool
 def list_categories() -> str:
     """List the spending categories and the months that have data."""
     return json.dumps({"categories": sorted(SPENDING), "months": MONTHS})
 
 
 @function_tool
-@mend.tool
+@agentsdoc.tool
 def get_spending(category: str, month: str) -> str:
     """Amount spent (USD) in one category in one month.
 
@@ -90,7 +90,7 @@ def get_spending(category: str, month: str) -> str:
 
 
 @function_tool
-@mend.tool
+@agentsdoc.tool
 def calculate(expression: str) -> str:
     """Evaluate an arithmetic expression with + - * / and parentheses, e.g. "412.30 + 96.40".
 
@@ -101,7 +101,7 @@ def calculate(expression: str) -> str:
 
 
 @function_tool
-@mend.tool
+@agentsdoc.tool
 def get_budget(category: str) -> str:
     """The monthly budget (USD) for a category.
 
@@ -137,7 +137,7 @@ def parse_answer(text: str | None) -> float | None:
 
 
 def fetched(run_id: str) -> set[tuple[str, str]]:
-    """(category, month) pairs this run read successfully with get_spending, from Mend's tool_calls table."""
+    """(category, month) pairs this run read successfully with get_spending, from Agent’s Doc's tool_calls table."""
     t = schema.tool_calls
     with db.engine().connect() as c:
         rows = c.execute(select(t.c.args).where(t.c.run_id == run_id, t.c.tool == "get_spending",
@@ -161,21 +161,21 @@ def grade(task: dict, output: str | None, run_id: str) -> dict[str, tuple[bool, 
 
 
 # --------------------------------------------------------------------------- the agent
-def build_agent(run: mend.Run) -> Agent:
+def build_agent(run: agentsdoc.Run) -> Agent:
     try:
         instructions = run.prompt("oss/system")
     except KeyError:
         instructions = DEFAULT_INSTRUCTIONS
-    # [MEND] 1: the SDK's client goes through the gateway; "auto" lets the router choose the model.
+    # [AGENTSDOC] 1: the SDK's client goes through the gateway; "auto" lets the router choose the model.
     model = OpenAIChatCompletionsModel(model="auto", openai_client=run.async_client())
     return Agent(name="Ledger", instructions=instructions, tools=TOOLS, model=model,
                  model_settings=ModelSettings(temperature=0.2))
 
 
 class _StepHooks(RunHooks):
-    """Counts model calls as Mend run steps, so guardrails.yaml's max_steps applies to this agent too."""
+    """Counts model calls as Agent’s Doc run steps, so guardrails.yaml's max_steps applies to this agent too."""
 
-    def __init__(self, run: mend.Run):
+    def __init__(self, run: agentsdoc.Run):
         self.run = run
 
     async def on_llm_start(self, context, agent, system_prompt, input_items) -> None:
@@ -183,11 +183,11 @@ class _StepHooks(RunHooks):
 
 
 def run_task(task: dict, **run_kwargs: Any) -> str:
-    """Run one Ledger task inside mend.run(...) and return the run id."""
+    """Run one Ledger task inside agentsdoc.run(...) and return the run id."""
     run_kwargs.setdefault("hint", task.get("hint"))
     run_kwargs.setdefault("reraise", False)
-    # [MEND] 3: one task = one Mend run (trace, cost, checks, version, canary arm).
-    with mend.run(agent=AGENT, task_type=task.get("task_type"), task_id=task["id"], task_input=task["input"],
+    # [AGENTSDOC] 3: one task = one Agent’s Doc run (trace, cost, checks, version, canary arm).
+    with agentsdoc.run(agent=AGENT, task_type=task.get("task_type"), task_id=task["id"], task_input=task["input"],
                   **run_kwargs) as run:
         output, stop_exc = None, None
         try:
@@ -197,11 +197,11 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
             output = str(result.final_output or "")
         except MaxTurnsExceeded as e:
             output = f"stopped: {e}"          # graded like any other answer (it has none)
-        except (mend.BudgetExceeded, mend.StepLimitExceeded) as e:
+        except (agentsdoc.BudgetExceeded, agentsdoc.StepLimitExceeded) as e:
             stop_exc = e
         except Exception as e:
             cause = e.__cause__
-            if isinstance(cause, (mend.BudgetExceeded, mend.StepLimitExceeded)):
+            if isinstance(cause, (agentsdoc.BudgetExceeded, agentsdoc.StepLimitExceeded)):
                 stop_exc = cause
             elif isinstance(e, AgentsException):
                 stop_exc = e
@@ -216,7 +216,7 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Run one Ledger (OpenAI Agents SDK) task through Mend.")
+    ap = argparse.ArgumentParser(description="Run one Ledger (OpenAI Agents SDK) task through Agent’s Doc.")
     ap.add_argument("task_id", help='e.g. "oss/dining-mar" or "dining-mar"')
     ap.add_argument("--seed", default=None)
     ap.add_argument("--version", default=None)
@@ -226,7 +226,7 @@ def main(argv: list[str] | None = None) -> None:
     with db.engine().connect() as c:
         r = c.execute(select(schema.runs).where(schema.runs.c.id == run_id)).mappings().first()
     print(f"run {run_id}  task {task['id']}  status {r['status']}  cost ${r['cost_usd']:.5f}"
-          + ("  [sim model]" if os.environ.get("MEND_BACKEND") == "sim" else ""))
+          + ("  [sim model]" if os.environ.get("AGENTSDOC_BACKEND") == "sim" else ""))
     for name, chk in (r["checks"] or {}).items():
         print(f"  {'PASS' if chk['passed'] else 'FAIL'}  {name}: {chk['detail']}")
     print(f"  output: {r['output']}")

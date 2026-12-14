@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from mend import chaos, db, versioning
-from mend.db import schema
+from agentsdoc import chaos, db, versioning
+from agentsdoc.db import schema
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS = ROOT / "taskbank" / "fixit" / "tasks"

@@ -5,7 +5,7 @@
 
 It registers a candidate config version (the live config with routing.yaml replaced by
 `default: <tier>` and no rules) and runs every task pinned to that version, so no
-canary or live config change is involved. With MEND_BACKEND=sim the numbers describe
+canary or live config change is involved. With AGENTSDOC_BACKEND=sim the numbers describe
 the sim test double, not a real model, and are labelled as such.
 """
 from __future__ import annotations
@@ -18,9 +18,9 @@ from collections import defaultdict
 import yaml
 from sqlalchemy import select
 
-from mend import db, versioning
-from mend.config import settings
-from mend.db import schema
+from agentsdoc import db, versioning
+from agentsdoc.config import settings
+from agentsdoc.db import schema
 
 
 def pinned_version(alias: str, agent: str = "fixit") -> str:
@@ -70,7 +70,7 @@ def main() -> None:
     a = ap.parse_args()
     res = measure(a.tier, a.sets or ["golden"], a.workers, a.seed)
     label = " [SIM test double, not a real model]" if res["backend"] == "sim" or os.environ.get(
-        "MEND_BACKEND") == "sim" else ""
+        "AGENTSDOC_BACKEND") == "sim" else ""
     print(f"Fixit pass rate with router pinned to {res['alias']!r}{label}: "
           f"{res['pass_rate']:.0%} of {res['n']} tasks  (cost ${res['cost_usd']:.4f}, version {res['version']})")
     for d in ("easy", "medium", "hard"):

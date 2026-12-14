@@ -1,1 +1,1 @@
-"""Load test for the Mend gateway (see loadtest/README section in docs/results/loadtest.md)."""
+"""Load test for the Agent’s Doc gateway (see loadtest/README section in docs/results/loadtest.md)."""

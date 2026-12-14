@@ -1,18 +1,18 @@
 """Run the whole gateway load test and write a JSON result (docs/results/loadtest.md reports it).
 
-    docker run -d --name mend-loadtest-pg -p 127.0.0.1:5433:5432 -e POSTGRES_USER=mend \
-        -e POSTGRES_PASSWORD=mend -e POSTGRES_DB=mend postgres:16.16-alpine
+    docker run -d --name agentsdoc-loadtest-pg -p 127.0.0.1:5433:5432 -e POSTGRES_USER=agentsdoc \
+        -e POSTGRES_PASSWORD=agentsdoc -e POSTGRES_DB=agentsdoc postgres:16.16-alpine
     python -m loadtest.loadgen corpus --n 1000
-    python -m loadtest.run_all --db-url postgresql+psycopg://mend:mend@127.0.0.1:5433/mend \
+    python -m loadtest.run_all --db-url postgresql+psycopg://agentsdoc:agentsdoc@127.0.0.1:5433/agentsdoc \
         --out loadtest/out/result.json [--workers 1] [--label before]
 
 Phases (each server is a real uvicorn process, one worker unless --workers):
-  A. overhead, no model latency (MEND_BACKEND=sim): 1,000 requests at concurrency 1 to
+  A. overhead, no model latency (AGENTSDOC_BACKEND=sim): 1,000 requests at concurrency 1 to
      (1) the sim called in-process, (2) the bare sim HTTP server, (3) the gateway.
      Added latency = gateway - bare server (same HTTP stack, same worker count).
   B. ramp the gateway (sim, no latency) to find its CPU ceiling.
   C. realistic model latency: an upstream mock provider that answers in MOCK_LATENCY_S (default
-     0.3 s) concurrently; the gateway (MEND_BACKEND=local, OLLAMA_URL -> mock) vs the mock
+     0.3 s) concurrently; the gateway (AGENTSDOC_BACKEND=local, OLLAMA_URL -> mock) vs the mock
      called directly, ramped from 1 to 64 concurrent requests.
 """
 from __future__ import annotations
@@ -57,20 +57,20 @@ def _serve(app: str, port: int, env: dict, workers: int = 1) -> subprocess.Popen
 
 
 def _register_version(db_url: str) -> str:
-    """Register the on-disk config in the gateway's DB, so requests can carry X-Mend-Version like SDK runs."""
-    out = subprocess.run([sys.executable, "-c", "from mend import versioning; print(versioning.sync_disk())"],
-                         cwd=ROOT, env={**os.environ, "MEND_DB_URL": db_url}, capture_output=True, text=True,
+    """Register the on-disk config in the gateway's DB, so requests can carry X-Agentsdoc-Version like SDK runs."""
+    out = subprocess.run([sys.executable, "-c", "from agentsdoc import versioning; print(versioning.sync_disk())"],
+                         cwd=ROOT, env={**os.environ, "AGENTSDOC_DB_URL": db_url}, capture_output=True, text=True,
                          check=True)
     return out.stdout.strip().splitlines()[-1]
 
 
 def _with_version(corpus: list[dict], vid: str) -> list[dict]:
-    return [{**r, "headers": {**r["headers"], "x-mend-version": vid}} for r in corpus]
+    return [{**r, "headers": {**r["headers"], "x-agentsdoc-version": vid}} for r in corpus]
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--db-url", default="postgresql+psycopg://mend:mend@127.0.0.1:5433/mend")
+    ap.add_argument("--db-url", default="postgresql+psycopg://agentsdoc:agentsdoc@127.0.0.1:5433/agentsdoc")
     ap.add_argument("--out", type=Path, default=ROOT / "loadtest" / "out" / "result.json")
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--ramp-n", type=int, default=300)
@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> None:
     corpus = loadgen.load_corpus()
     vid = _register_version(a.db_url)
     corpus = _with_version(corpus, vid)
-    base_env = {"MEND_DB_URL": a.db_url, "MEND_TRACING": "0", "MEND_SIM_DELAY": "0", "PYTHONUNBUFFERED": "1"}
+    base_env = {"AGENTSDOC_DB_URL": a.db_url, "AGENTSDOC_TRACING": "0", "AGENTSDOC_SIM_DELAY": "0", "PYTHONUNBUFFERED": "1"}
     res: dict = {"label": a.label, "workers": a.workers, "machine": f"{platform.machine()} {os.cpu_count()} cores, "
                  f"{platform.system()}", "python": platform.python_version(), "n": a.n, "version": vid,
                  "db": a.db_url.split("@")[-1], "phases": {}}
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if phases & {"A", "B"}:
             procs.append(_serve("loadtest.sim_server:app", 8791, {**base_env, "MOCK_LATENCY_S": "0"}))
-            procs.append(_serve("mend.gateway.app:app", 8790, {**base_env, "MEND_BACKEND": "sim"}, a.workers))
+            procs.append(_serve("agentsdoc.gateway.app:app", 8790, {**base_env, "AGENTSDOC_BACKEND": "sim"}, a.workers))
             for url in ("http://127.0.0.1:8791", "http://127.0.0.1:8790"):
                 loadgen.bench(url, corpus, 4, 100)   # warm up (imports, DB pool, caches)
         if "A" in phases:
@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> None:
         if "C" in phases:
             print(f"C. model latency {a.latency}s: direct to the mock provider vs through the gateway")
             procs.append(_serve("loadtest.sim_server:app", 8792, {**base_env, "MOCK_LATENCY_S": str(a.latency)}))
-            procs.append(_serve("mend.gateway.app:app", 8793, {**base_env, "MEND_BACKEND": "local",
+            procs.append(_serve("agentsdoc.gateway.app:app", 8793, {**base_env, "AGENTSDOC_BACKEND": "local",
                                                                 "OLLAMA_URL": "http://127.0.0.1:8792/v1"}, a.workers))
             loadgen.bench("http://127.0.0.1:8793", corpus, 2, 20)
             levels = [int(x) for x in a.latency_levels.split(",")]

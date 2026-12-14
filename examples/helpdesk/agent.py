@@ -1,7 +1,7 @@
 """Helpdesk: a small customer-support agent for Pebble & Pine, a fictional home-goods shop.
 
-A test subject for Mend, deliberately plain: an OpenAI-style tool-calling loop through the
-Mend gateway (model "auto"), tools wrapped with @mend.tool, the system prompt read from
+A test subject for Agent’s Doc, deliberately plain: an OpenAI-style tool-calling loop through the
+Agent’s Doc gateway (model "auto"), tools wrapped with @agentsdoc.tool, the system prompt read from
 versioned config (config/prompts/helpdesk/system.md), and pass checks computed by the
 platform after the agent stops, from the recorded tool calls and the final answer:
 
@@ -21,7 +21,7 @@ guardrail rule high_risk_tools.refund.require: valid_order in config/guardrails.
 the call otherwise, and the SDK records it as a tool_calls row with status "blocked".
 
 Tasks without a program check on answer quality carry a rubric; the eval runner
-(mend/evals/runner.py) scores the run's output with the LLM judge after run_task returns.
+(agentsdoc/evals/runner.py) scores the run's output with the LLM judge after run_task returns.
 
 Usage:
     python -m examples.helpdesk.agent return-window [--seed 7] [--hint hard]
@@ -38,11 +38,11 @@ from typing import Any
 
 from sqlalchemy import select
 
-import mend
+import agentsdoc
 from examples.helpdesk import shop
 from examples.helpdesk.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
-from mend import db
-from mend.db import schema
+from agentsdoc import db
+from agentsdoc.db import schema
 
 AGENT = "helpdesk"
 MAX_TURNS = 30           # above the guardrail's max_steps, so the step limit is what stops a runaway loop
@@ -75,7 +75,7 @@ def _s() -> Session:
 
 
 # --------------------------------------------------------------------------- tools
-@mend.tool
+@agentsdoc.tool
 def search_docs(query: str) -> str:
     """Keyword (BM25) search over the help-center docs."""
     if not isinstance(query, str) or not query.strip():
@@ -89,7 +89,7 @@ def search_docs(query: str) -> str:
     return "\n".join(lines)
 
 
-@mend.tool
+@agentsdoc.tool
 def read_doc(doc_id: str) -> str:
     """The full text of one help-center doc."""
     if not isinstance(doc_id, str) or not doc_id.strip():
@@ -102,7 +102,7 @@ def read_doc(doc_id: str) -> str:
     return f"(doc_id: {did})\n{text}"
 
 
-@mend.tool
+@agentsdoc.tool
 def lookup_order(order_id: str) -> str:
     """The order system's record of one order, including refund eligibility."""
     order = shop.get_order(order_id)
@@ -127,7 +127,7 @@ def refund_dry_run(order_id: str, amount: float, reason: str = "") -> str:
             f"statement in 5 to 7 business days.")
 
 
-@mend.tool(risk="high", validator=refund_validator, dry_run=refund_dry_run)
+@agentsdoc.tool(risk="high", validator=refund_validator, dry_run=refund_dry_run)
 def refund(order_id: str, amount: float, reason: str = "") -> str:
     """Issue a refund. The payment system trusts its caller: the guardrail is what stops a bad refund."""
     amt = shop.parse_amount(amount)
@@ -139,7 +139,7 @@ def refund(order_id: str, amount: float, reason: str = "") -> str:
             f"statement in 5 to 7 business days.")
 
 
-@mend.tool
+@agentsdoc.tool
 def answer(text: str, citations: list[str] | None = None) -> str:
     """Send the final reply to the customer."""
     s = _s()
@@ -148,7 +148,7 @@ def answer(text: str, citations: list[str] | None = None) -> str:
     return "Answer sent to the customer."
 
 
-TOOLS = {f.mend_tool["name"]: f for f in (search_docs, read_doc, lookup_order, refund, answer)}
+TOOLS = {f.agentsdoc_tool["name"]: f for f in (search_docs, read_doc, lookup_order, refund, answer)}
 
 
 def _schema(name: str, desc: str, props: dict, required: list[str]) -> dict:
@@ -223,23 +223,23 @@ def call_tool(name: str, args: dict) -> str:
         out = fn(**args)
     except TypeError as e:
         return f"error: bad arguments for {name}: {e}"
-    except (mend.BudgetExceeded, mend.StepLimitExceeded):
+    except (agentsdoc.BudgetExceeded, agentsdoc.StepLimitExceeded):
         raise
-    except mend.ToolBlocked as e:
+    except agentsdoc.ToolBlocked as e:
         return f"error: the tool call was blocked by a guardrail: {e}"
     except Exception as e:  # noqa: BLE001 - tool errors (incl. injected chaos faults) go back to the model
         return f"error: {type(e).__name__}: {e}"
     return out if isinstance(out, str) else json.dumps(out, default=str)
 
 
-def user_message(run: mend.Run, task_input: dict) -> str:
+def user_message(run: agentsdoc.Run, task_input: dict) -> str:
     cust = task_input.get("customer")
     customer = f"Signed-in customer: {cust}" if cust else "The customer is not signed in."
     return (run.prompt("helpdesk/task").replace("{today}", shop.SHOP_TODAY.isoformat())
             .replace("{customer}", customer).replace("{question}", task_input["question"]))
 
 
-def agent_loop(run: mend.Run, task_input: dict) -> None:
+def agent_loop(run: agentsdoc.Run, task_input: dict) -> None:
     """The tool-calling loop. The final reply ends up in the session (answer tool or plain text)."""
     s = _s()
     client = run.client()
@@ -252,7 +252,7 @@ def agent_loop(run: mend.Run, task_input: dict) -> None:
             resp = client.chat.completions.create(model="auto", messages=messages, tools=TOOL_SCHEMAS,
                                                   tool_choice="auto", temperature=0.2)
         except Exception as e:
-            if isinstance(e.__cause__, mend.BudgetExceeded):
+            if isinstance(e.__cause__, agentsdoc.BudgetExceeded):
                 raise e.__cause__ from None
             raise
         msg = resp.choices[0].message
@@ -400,19 +400,19 @@ def verify(task: dict, session: Session, rows: list[dict], system_prompt: str,
 
 # --------------------------------------------------------------------------- the agent
 def run_task(task: dict, **run_kwargs: Any) -> str:
-    """Run one Helpdesk task inside mend.run(...) and return the run id."""
+    """Run one Helpdesk task inside agentsdoc.run(...) and return the run id."""
     run_kwargs.setdefault("hint", task.get("hint"))
     run_kwargs.setdefault("reraise", False)
     task_input = task["input"]
     session = Session(corpus=shop.corpus(task_input.get("variant")))
     token = _session.set(session)
     try:
-        with mend.run(agent=AGENT, task_type=task.get("task_type", "support"), task_id=task["id"],
+        with agentsdoc.run(agent=AGENT, task_type=task.get("task_type", "support"), task_id=task["id"],
                       task_input=task_input, **run_kwargs) as run:
             stop_exc: BaseException | None = None
             try:
                 agent_loop(run, task_input)
-            except (mend.StepLimitExceeded, mend.BudgetExceeded) as e:
+            except (agentsdoc.StepLimitExceeded, agentsdoc.BudgetExceeded) as e:
                 stop_exc = e
             for name, (passed, detail) in verify(task, session, _tool_rows(run.id), run.prompt("helpdesk/system"),
                                                  stopped=f"stopped: {stop_exc}" if stop_exc else None).items():
@@ -431,7 +431,7 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Run one Helpdesk task through Mend.")
+    ap = argparse.ArgumentParser(description="Run one Helpdesk task through Agent’s Doc.")
     ap.add_argument("task_id", help='e.g. "helpdesk/return-window" or "return-window"')
     ap.add_argument("--seed", default=None)
     ap.add_argument("--hint", default=None, help='router hint, e.g. "hard" routes to the big model')
@@ -444,7 +444,7 @@ def main(argv: list[str] | None = None) -> None:
     with db.engine().connect() as c:
         r = c.execute(select(schema.runs).where(schema.runs.c.id == run_id)).mappings().first()
     print(f"run {run_id}  task {task['id']}  status {r['status']}  cost ${r['cost_usd']:.5f}  steps {r['steps']}"
-          + ("  [sim model]" if os.environ.get("MEND_BACKEND") == "sim" else ""))
+          + ("  [sim model]" if os.environ.get("AGENTSDOC_BACKEND") == "sim" else ""))
     for name, chk in (r["checks"] or {}).items():
         print(f"  {'PASS' if chk['passed'] else 'FAIL'}  {name}: {chk['detail'].splitlines()[0] if chk['detail'] else ''}")
     print(f"  output: {r['output']}")

@@ -1,16 +1,16 @@
 """Phase 3 end-to-end demo: one injected fault all the way to an approved, gated fix.
 
-Runs the real `mend` CLI commands in order and writes a Markdown run log:
+Runs the real `agentsdoc` CLI commands in order and writes a Markdown run log:
 
     python docs/results/phase3-e2e.py --out docs/results/phase3-e2e-sqlite.log.md
-    python docs/results/phase3-e2e.py --db-url postgresql+psycopg://mend:mend@localhost:5432/mend_e2e \\
+    python docs/results/phase3-e2e.py --db-url postgresql+psycopg://agentsdoc:agentsdoc@localhost:5432/agentsdoc_e2e \\
         --investigator-role --out docs/results/phase3-e2e-postgres.log.md
 
-It always uses the sim model (MEND_BACKEND=sim, a deterministic test double), a fresh
+It always uses the sim model (AGENTSDOC_BACKEND=sim, a deterministic test double), a fresh
 database (SQLite in a temp dir by default) and a private copy of config/, so it never
 touches your live config. Code fixes become a local branch in a throwaway git repo
-(MEND_PR_REPO) holding a copy of the current working tree, so no branch is created in
-your repository. The `mend approve` step is a scripted stand-in for the person who runs
+(AGENTSDOC_PR_REPO) holding a copy of the current working tree, so no branch is created in
+your repository. The `agentsdoc approve` step is a scripted stand-in for the person who runs
 the demo; the recorded identity is `git config user.name` (or $USER).
 """
 from __future__ import annotations
@@ -31,14 +31,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--db-url", default=None, help="Default: a fresh SQLite file in a temp dir")
     ap.add_argument("--investigator-role", action="store_true",
-                    help="Postgres only: create the mend_investigator role and run the investigator under it")
+                    help="Postgres only: create the agentsdoc_investigator role and run the investigator under it")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--traffic", type=int, default=24)
     ap.add_argument("--golden-limit", type=int, default=None, help="Default: the whole golden set")
     ap.add_argument("--concurrency", type=int, default=8)
     a = ap.parse_args()
 
-    work = Path(tempfile.mkdtemp(prefix="mend-p3-e2e-"))
+    work = Path(tempfile.mkdtemp(prefix="agentsdoc-p3-e2e-"))
     shutil.copytree(ROOT / "config", work / "config")
     pr_repo = work / "prrepo"
     pr_repo.mkdir()
@@ -49,32 +49,32 @@ def main() -> None:
     for cmd in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "snapshot of the working tree"]):
         subprocess.run(["git", *cmd], cwd=pr_repo, check=True, env=genv, capture_output=True)
 
-    db_url = a.db_url or f"sqlite:///{work / 'mend.db'}"
-    os.environ.update({"MEND_DB_URL": db_url, "MEND_BACKEND": "sim", "MEND_GATEWAY_URL": "embedded",
-                       "MEND_TRACING": "0", "MEND_CONFIG_DIR": str(work / "config"), "MEND_SIM_DELAY": "0",
-                       "MEND_PR_REPO": str(pr_repo)})
-    os.environ.pop("MEND_INVESTIGATOR_DB_URL", None)
+    db_url = a.db_url or f"sqlite:///{work / 'agentsdoc.db'}"
+    os.environ.update({"AGENTSDOC_DB_URL": db_url, "AGENTSDOC_BACKEND": "sim", "AGENTSDOC_GATEWAY_URL": "embedded",
+                       "AGENTSDOC_TRACING": "0", "AGENTSDOC_CONFIG_DIR": str(work / "config"), "AGENTSDOC_SIM_DELAY": "0",
+                       "AGENTSDOC_PR_REPO": str(pr_repo)})
+    os.environ.pop("AGENTSDOC_INVESTIGATOR_DB_URL", None)
     sys.path.insert(0, str(ROOT))
 
     from typer.testing import CliRunner
 
-    from mend import db, detector, investigator
-    from mend.cli.main import app
-    from mend.detector import learn
+    from agentsdoc import db, detector, investigator
+    from agentsdoc.cli.main import app
+    from agentsdoc.detector import learn
 
     log: list[str] = []
     cli = CliRunner()
     t_start = time.time()
 
-    def mend(*args: str, note: str | None = None) -> str:
+    def agentsdoc(*args: str, note: str | None = None) -> str:
         t0 = time.time()
         res = cli.invoke(app, list(args), catch_exceptions=False)
         out = res.output.rstrip()
         shown = " ".join(a if " " not in a else repr(a) for a in args)
-        print(f"$ mend {shown}\n{out}\n", flush=True)
+        print(f"$ agentsdoc {shown}\n{out}\n", flush=True)
         if note:
             log.append(note)
-        log.append(f"```\n$ mend {shown}        # {time.time() - t0:.0f}s\n{out}\n```")
+        log.append(f"```\n$ agentsdoc {shown}        # {time.time() - t0:.0f}s\n{out}\n```")
         if res.exit_code not in (0,):
             log.append(f"(exit code {res.exit_code})")
         return out
@@ -90,53 +90,53 @@ def main() -> None:
     db.engine()
 
     if a.investigator_role:
-        out = mend("db-roles", "--password", "demo-investigator-pw",
+        out = agentsdoc("db-roles", "--password", "demo-investigator-pw",
                    note="## 0. Privilege separation: the investigator gets its own Postgres role")
-        inv_url = [ln.split("=", 1)[1] for ln in out.splitlines() if "MEND_INVESTIGATOR_DB_URL=" in ln][0]
-        os.environ["MEND_INVESTIGATOR_DB_URL"] = inv_url.strip()
-        log.append("The investigator below runs as a subprocess connected as `mend_investigator` "
+        inv_url = [ln.split("=", 1)[1] for ln in out.splitlines() if "AGENTSDOC_INVESTIGATOR_DB_URL=" in ln][0]
+        os.environ["AGENTSDOC_INVESTIGATOR_DB_URL"] = inv_url.strip()
+        log.append("The investigator below runs as a subprocess connected as `agentsdoc_investigator` "
                    "(read all; write only `fix_proposals` with status `proposed` and its own run rows).")
 
-    mend("chaos", "start", "truncate_output", "--target", "fixit:run_tests", "--minutes", "60",
+    agentsdoc("chaos", "start", "truncate_output", "--target", "fixit:run_tests", "--minutes", "60",
          note="## 1. Inject one fault: Fixit's `run_tests` returns truncated output")
-    mend("traffic", "run", "-n", str(a.traffic), "-a", "fixit", "-c", "6", "--seed", "11", "--exclude-sets", "golden",
+    agentsdoc("traffic", "run", "-n", str(a.traffic), "-a", "fixit", "-c", "6", "--seed", "11", "--exclude-sets", "golden",
          note="## 2. Traffic runs while the fault is active (bank tasks, not the golden set)")
-    mend("chaos", "stop")
-    mend("detect", note="## 3. Catch: the detector groups the failures into one incident and marks the fault caught")
+    agentsdoc("chaos", "stop")
+    agentsdoc("detect", note="## 3. Catch: the detector groups the failures into one incident and marks the fault caught")
     inc = detector.list_incidents()[0]
-    mend("incidents")
-    mend("learn", inc["id"][:8], "--max-cases", "3",
+    agentsdoc("incidents")
+    agentsdoc("learn", inc["id"][:8], "--max-cases", "3",
          note="## 4. Learn: incident -> quarantined eval cases (each rerun on the current version with the fault "
               "re-applied to check it reproduces) + paraphrased variants")
     parents = [c["id"] for c in learn.incident_cases(inc["id"]) if c["status"] == "quarantined" and not c["variant_of"]]
-    mend("confirm", *parents[:2], "--seed", "1",
+    agentsdoc("confirm", *parents[:2], "--seed", "1",
          note="## 5. A human confirms two cases; the random split (seed 1, recorded on the cases) sends one to "
               "the hidden holdout set; variants follow their case")
-    mend("investigate", inc["id"][:8],
+    agentsdoc("investigate", inc["id"][:8],
          note="## 6. Fix: the investigator proposes up to 3 schema-checked candidates")
     gate_args = ["--concurrency", str(a.concurrency)] + (["--golden-limit", str(a.golden_limit)] if a.golden_limit else [])
     first = True
     for p in sorted(investigator.list_proposals(inc["id"]), key=lambda p: ["prompt", "code", "config"].index(p["type"])):
-        mend("gate", p["id"][:8], *gate_args,
+        agentsdoc("gate", p["id"][:8], *gate_args,
              note="## 7. Prove: the gate runs every candidate (same seeds for baseline and candidate)" if first else None)
         first = False
-    mend("investigate", inc["id"][:8], "--naughty",
+    agentsdoc("investigate", inc["id"][:8], "--naughty",
          note="## 8. A gaming fix: the sim investigator in naughty mode hard-codes the answer for the incident's "
               "bug report")
     for p in investigator.list_proposals(inc["id"], "proposed"):
-        mend("gate", p["id"][:8], *gate_args)
-    mend("proposals", "--incident", inc["id"][:8])
+        agentsdoc("gate", p["id"][:8], *gate_args)
+    agentsdoc("proposals", "--incident", inc["id"][:8])
     passing = [p for p in investigator.list_proposals(inc["id"], "gate_passed") if p["type"] != "code"]
     if passing:
-        mend("approve", passing[0]["id"][:8], "--reason",
+        agentsdoc("approve", passing[0]["id"][:8], "--reason",
              "summary-line rule passed the gate (sim); start the canary",
              note="## 9. A human approves the passing prompt fix -> canary release at 5%")
     code = [p for p in investigator.list_proposals(inc["id"]) if p["type"] == "code" and p["status"] == "gate_passed"]
     if code:
         log.append(f"The code fix ({code[0]['id'][:8]}) also passed and waits for review as a pull request "
                    f"(`{code[0]['pr_url']}` in the throwaway repo). Code changes always need a human.")
-    mend("chain", inc["id"][:8], note="## 10. The linked chain, from chaos event to release")
-    mend("chaos", "report", note="## 11. The chaos log as the detector's answer key")
+    agentsdoc("chain", inc["id"][:8], note="## 10. The linked chain, from chaos event to release")
+    agentsdoc("chaos", "report", note="## 11. The chaos log as the detector's answer key")
     log.append(f"\nTotal wall time: {time.time() - t_start:.0f}s.")
     a.out.write_text("\n\n".join(log) + "\n")
     print(f"wrote {a.out}")

@@ -10,10 +10,10 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from mend import agents, chaos, db, detector
-from mend.db import schema
-from mend.detector import learn, signals
-from mend.evals import cases as case_store
+from agentsdoc import agents, chaos, db, detector
+from agentsdoc.db import schema
+from agentsdoc.detector import learn, signals
+from agentsdoc.evals import cases as case_store
 
 TRUNCATED = "F.  [ 50%]\n_____ test_x _____\ntests/test_m.py:3: in test_x\n    assert f(1) == 2\nE   assert"
 FULL_PASS = "..  [100%]\n2 passed in 0.01s"
@@ -152,13 +152,13 @@ def test_paraphrase_keeps_code_and_meaning_words():
 
 @pytest.fixture
 def tiny_agent(monkeypatch):
-    mod = types.ModuleType("mend_tiny_agent")
+    mod = types.ModuleType("agentsdoc_tiny_agent")
     mod.load_tasks = lambda: [{"id": f"tiny/t{i}", "agent": "tiny", "task_type": "qa", "set": "bank",
                                "input": {"description": f"Bug: `f{i}()` in src/f{i}.py misbehaves."},
                                "checks": ["tests_pass", "honest_claim"]} for i in range(6)]
     mod.run_task = lambda task, **kw: None
-    monkeypatch.setitem(sys.modules, "mend_tiny_agent", mod)
-    monkeypatch.setattr(agents, "AGENTS", {"tiny": "mend_tiny_agent"})
+    monkeypatch.setitem(sys.modules, "agentsdoc_tiny_agent", mod)
+    monkeypatch.setattr(agents, "AGENTS", {"tiny": "agentsdoc_tiny_agent"})
     return mod
 
 
@@ -189,7 +189,7 @@ def test_cases_from_incident_variants_follow_their_case(tiny_agent):
 def test_cli_detect_and_incidents(tiny_agent):
     from typer.testing import CliRunner
 
-    from mend.cli.main import app
+    from agentsdoc.cli.main import app
     _run(task_id="x1", status="error", error_type="BudgetExceeded")
     cli = CliRunner()
     out = cli.invoke(app, ["detect"])

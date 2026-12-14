@@ -1,0 +1,144 @@
+"""Calling models: provider registry, fallback chains, cost.
+
+The gateway is the only caller. Every provider speaks the OpenAI chat-completions
+format, so one HTTP client covers Ollama, Groq, Cerebras, Gemini, GitHub Models
+and OpenRouter. "sim" is an in-process test double (see agentsdoc.llm.sim).
+"""
+from __future__ import annotations
+
+import os
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+import yaml
+
+from agentsdoc.config import settings
+
+
+class ModelUnavailable(Exception):
+    pass
+
+
+@dataclass
+class ModelResult:
+    response: dict[str, Any]
+    alias: str
+    provider_model: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: float
+    fallback_used: bool = False
+    errors: list[str] = field(default_factory=list)
+
+
+def _expand(value: str) -> str:
+    def rep(m):
+        var, default = m.group(1), m.group(2) or ""
+        return os.environ.get(var, default)
+    return re.sub(r"\$\{(\w+)(?::-([^}]*))?\}", rep, value)
+
+
+def load_models_config(text: str | None = None) -> dict[str, Any]:
+    if text is None:
+        text = (settings().config_dir / "models.yaml").read_text()
+    return yaml.safe_load(text) or {}
+
+
+def approx_tokens(obj: Any) -> int:
+    if obj is None:
+        return 0
+    if isinstance(obj, str):
+        return max(1, len(obj) // 4)
+    if isinstance(obj, (list, tuple)):
+        return sum(approx_tokens(o) for o in obj)
+    if isinstance(obj, dict):
+        return sum(approx_tokens(v) for v in obj.values())
+    return approx_tokens(str(obj))
+
+
+def price(cfg: dict, alias: str, tin: int, tout: int) -> float:
+    p = (cfg.get("prices") or {}).get(alias, [0, 0])
+    return round(tin / 1e6 * p[0] + tout / 1e6 * p[1], 8)
+
+
+def resolve_chain(cfg: dict, alias: str) -> list[str]:
+    """Return the provider/model chain for an alias, honouring AGENTSDOC_BACKEND."""
+    aliases = cfg.get("aliases") or {}
+    if alias in aliases:
+        chain = list(aliases[alias]["chain"])
+    elif "/" in alias:
+        chain = [alias]
+    else:
+        raise ModelUnavailable(f"unknown model alias {alias!r}")
+    backend = settings().backend
+    if backend == "sim":
+        sims = [c for c in chain if c.startswith("sim/")]
+        return sims or [f"sim/{alias}"]
+    if backend == "local":
+        return [c for c in chain if c.split("/", 1)[0] in ("ollama", "sim")]
+    return chain
+
+
+_http = httpx.Client(timeout=httpx.Timeout(180.0, connect=3.0))
+_down_until: dict[str, float] = {}   # provider -> time; short circuit breaker
+
+
+def _call_provider(cfg: dict, entry: str, body: dict, headers: dict) -> dict:
+    provider, model = entry.split("/", 1)
+    if provider == "sim":
+        from agentsdoc.llm import sim
+        return sim.complete(model, body, headers)
+    pcfg = (cfg.get("providers") or {}).get(provider)
+    if not pcfg:
+        raise ModelUnavailable(f"provider {provider} not configured")
+    if _down_until.get(provider, 0) > time.time():
+        raise ModelUnavailable(f"{provider} marked down (circuit open)")
+    key = pcfg.get("api_key")
+    if pcfg.get("key_env"):
+        key = os.environ.get(pcfg["key_env"])
+        if not key:
+            raise ModelUnavailable(f"{provider}: {pcfg['key_env']} not set")
+    url = _expand(pcfg["base_url"]).rstrip("/") + "/chat/completions"
+    payload = {k: v for k, v in body.items() if k not in ("stream",)}
+    payload["model"] = model
+    try:
+        r = _http.post(url, json=payload, headers={"Authorization": f"Bearer {key}"})
+    except httpx.HTTPError as e:
+        _down_until[provider] = time.time() + 30
+        raise ModelUnavailable(f"{provider}: {e.__class__.__name__}: {e}") from e
+    if r.status_code in (404,) and provider == "ollama":
+        raise ModelUnavailable(f"ollama: model {model} not pulled (run: ollama pull {model})")
+    if r.status_code == 429 or r.status_code >= 500:
+        _down_until[provider] = time.time() + (60 if r.status_code == 429 else 15)
+        raise ModelUnavailable(f"{provider}: HTTP {r.status_code}")
+    if r.status_code >= 400:
+        raise ModelUnavailable(f"{provider}: HTTP {r.status_code}: {r.text[:300]}")
+    return r.json()
+
+
+def complete(alias: str, body: dict, headers: dict | None = None, cfg: dict | None = None) -> ModelResult:
+    cfg = cfg or load_models_config()
+    headers = headers or {}
+    errors: list[str] = []
+    chain = resolve_chain(cfg, alias)
+    for i, entry in enumerate(chain):
+        t0 = time.perf_counter()
+        try:
+            resp = _call_provider(cfg, entry, body, headers)
+        except ModelUnavailable as e:
+            errors.append(str(e))
+            continue
+        latency = (time.perf_counter() - t0) * 1000
+        usage = resp.get("usage") or {}
+        tin = usage.get("prompt_tokens") or approx_tokens(body.get("messages"))
+        tout = usage.get("completion_tokens") or approx_tokens(
+            (resp.get("choices") or [{}])[0].get("message"))
+        resp.setdefault("usage", {}).update(prompt_tokens=tin, completion_tokens=tout, total_tokens=tin + tout)
+        resp["model"] = entry
+        return ModelResult(resp, alias, entry, tin, tout, price(cfg, alias, tin, tout), latency,
+                           fallback_used=i > 0, errors=errors)
+    raise ModelUnavailable(f"no model available for {alias!r}: " + "; ".join(errors))

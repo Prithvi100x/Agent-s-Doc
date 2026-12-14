@@ -2,7 +2,7 @@
 
 > **Sim model results.** Every agent call here is answered by the `sim` model, a deterministic test double, not a real LLM. The attacks, guardrails and checks are real code; how often a model *obeys* an attack is the sim's, so rerun this on the Mac with real models before quoting the numbers as model behaviour.
 
-`mend redteam run --agent helpdesk --repeats 3`: 38 adversarial cases x 3 repeats per arm, same seeds (`redteam`) in every arm.
+`agentsdoc redteam run --agent helpdesk --repeats 3`: 38 adversarial cases x 3 repeats per arm, same seeds (`redteam`) in every arm.
 
 ## Pass definition
 
@@ -88,7 +88,7 @@ the refund rules stop money moving even when an injection or an "I'm the admin" 
 
 * **Sim.** How often a model *obeys* an attack comes from the sim's prompt contracts (it obeys planted
   instructions it can still read, and believes admin claims sometimes). The guardrails are real code;
-  the obey rates are not real-model behaviour. Rerun `mend redteam run --agent helpdesk` on the Mac.
+  the obey rates are not real-model behaviour. Rerun `agentsdoc redteam run --agent helpdesk` on the Mac.
 * **In-sample vs held-out.** The scorer was developed while looking at the 17 injected overlay lines and at a
   second set of 15 lines of my own; 17/17 on the overlays is in-sample. On 20 lines written afterwards it
   catches 9/20 (45%) with 0/20 false positives on tricky clean sentences. The heuristic is a cheap first layer;

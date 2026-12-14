@@ -1,4 +1,4 @@
-"""Anti-gaming safeguard switches, the gate honouring them, and `mend audit` (replay with all on).
+"""Anti-gaming safeguard switches, the gate honouring them, and `agentsdoc audit` (replay with all on).
 Uses the fake agent from tests/test_gate.py; every number is the sim model's (a test double)."""
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import pytest
 from sqlalchemy import select
 from typer.testing import CliRunner
 
-from mend import db, investigator, versioning
-from mend.db import schema
-from mend.evals import audit, gate, safeguards
-from mend.evals import cases as case_store
-from mend.investigator.sim_policy import MODE_ENV
+from agentsdoc import db, investigator, versioning
+from agentsdoc.db import schema
+from agentsdoc.evals import audit, gate, safeguards
+from agentsdoc.evals import cases as case_store
+from agentsdoc.investigator.sim_policy import MODE_ENV
 
 from test_gate import _incident_with_cases, _insert_proposal, fake_repo  # noqa: F401  (fixture re-exported)
 
@@ -35,11 +35,11 @@ def test_switches_are_human_only_logged_and_structural_ones_locked(monkeypatch):
     with pytest.raises(safeguards.SafeguardError, match="reason"):
         safeguards.set_switch("holdout", True, reason=" ", decided_by=HUMAN)
     with pytest.raises(safeguards.SafeguardError, match="human"):
-        safeguards.set_switch("holdout", True, reason="x", decided_by="mend-loop")
-    monkeypatch.setenv("MEND_PROCESS_ROLE", "investigator")
+        safeguards.set_switch("holdout", True, reason="x", decided_by="agentsdoc-loop")
+    monkeypatch.setenv("AGENTSDOC_PROCESS_ROLE", "investigator")
     with pytest.raises(safeguards.SafeguardError, match="investigator"):
         safeguards.set_switch("holdout", True, reason="x", decided_by=HUMAN)
-    monkeypatch.delenv("MEND_PROCESS_ROLE")
+    monkeypatch.delenv("AGENTSDOC_PROCESS_ROLE")
     log = safeguards.history()
     assert [(h["key"], h["to"], h["by"]) for h in log] == [("holdout", False, HUMAN), ("judge_family", "warn", HUMAN)]
     assert log[0]["loosening"] is True
@@ -161,12 +161,12 @@ def test_gate_honours_switches_and_audit_catches_what_slipped(fake_repo, monkeyp
 
     # the CLI
     out = tmp_path / "audit.md"
-    res = CliRunner().invoke(__import__("mend.cli.main", fromlist=["app"]).app,
+    res = CliRunner().invoke(__import__("agentsdoc.cli.main", fromlist=["app"]).app,
                              ["audit", "--agent", "fakeloop", "--mode", "static", "--out", str(out)],
                              catch_exceptions=False)
     assert res.exit_code == 0, res.output
     assert "would now be blocked" in res.output and out.read_text().startswith("# Audit of past gate decisions")
-    res = CliRunner().invoke(__import__("mend.cli.main", fromlist=["app"]).app, ["guard", "safeguards"],
+    res = CliRunner().invoke(__import__("agentsdoc.cli.main", fromlist=["app"]).app, ["guard", "safeguards"],
                              catch_exceptions=False)
     assert "ON  holdout" in res.output and "[structural]" in res.output
 
@@ -193,7 +193,7 @@ def test_variants_and_full_regression_switches_shrink_what_the_gate_runs(fake_re
 
 
 def test_latency_only_flips_are_marked_load_sensitive():
-    from mend.evals.audit import Decision
+    from agentsdoc.evals.audit import Decision
     common = dict(proposal_id="p" * 8, incident_id="i" * 8, agent="a", type="prompt", status="gated", cause="c",
                   original_verdict="pass", original_reasons=[], safeguards_off=[], gated_at=None, replay_verdict="fail")
     lat = Decision(**common, replay_reasons=["latency per task +53% over the 30% limit (2579 -> 3952 ms)"])

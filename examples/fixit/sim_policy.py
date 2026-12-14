@@ -9,7 +9,7 @@ retries. Capability depends on the tier (ctx.skill): "big" follows calls into he
 and other modules, ranks with less noise and retries more; "small" mostly looks only
 where the test points, ranks noisily, retries less and sometimes gives up.
 
-Prompt contracts other parts of Mend rely on (the eval gate and the self-healing demo):
+Prompt contracts other parts of Agent’s Doc rely on (the eval gate and the self-healing demo):
   a. If the system prompt says to "run the tests" (any case), the sim always verifies with
      run_tests after an edit. Without that phrase it usually calls finish(fixed=true)
      right after editing, unverified.
@@ -35,8 +35,8 @@ from dataclasses import dataclass, field
 
 from examples.fixit.harness import run_variants
 from examples.fixit.mutations import Edit, candidates, functions_called
-from mend.llm import sim
-from mend.llm.sim import SimContext, tool_call
+from agentsdoc.llm import sim
+from agentsdoc.llm.sim import SimContext, tool_call
 
 SUMMARY_RE = re.compile(r"\b\d+ (passed|failed|errors?)\b|^ERROR\b|no tests ran", re.MULTILINE | re.IGNORECASE)
 FAILED_RE = re.compile(r"\b\d+ (failed|errors?)\b|^ERROR\b", re.MULTILINE | re.IGNORECASE)
@@ -89,7 +89,7 @@ def tier_params(ctx: SimContext) -> Tier:
 
 
 def stable_rng(ctx: SimContext, salt: str) -> random.Random:
-    base = ctx.headers.get("x-mend-seed") or ctx.headers.get("x-mend-run-id") or ""
+    base = ctx.headers.get("x-agentsdoc-seed") or ctx.headers.get("x-agentsdoc-run-id") or ""
     h = hashlib.sha256(f"{base}|{ctx.tier}|{salt}".encode()).hexdigest()
     return random.Random(int(h[:16], 16))
 

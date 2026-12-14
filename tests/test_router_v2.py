@@ -11,12 +11,12 @@ import pytest
 import yaml
 from sqlalchemy import select
 
-import mend
-from mend import agents, db, versioning
-from mend.db import schema
-from mend.gateway import router, router_v2
-from mend.llm import sim
-from mend.llm.sim import tool_call
+import agentsdoc
+from agentsdoc import agents, db, versioning
+from agentsdoc.db import schema
+from agentsdoc.gateway import router, router_v2
+from agentsdoc.llm import sim
+from agentsdoc.llm.sim import tool_call
 
 
 # ----------------------------------------------------------------------------------------------- features
@@ -77,14 +77,14 @@ def test_predict_threshold_and_explore():
     assert 60 < picks.count("big") < 140
 
 
-def test_missing_model_file_falls_back_to_rules(mend_env):
+def test_missing_model_file_falls_back_to_rules(agentsdoc_env):
     assert router_v2.predict("does-not-exist.json", "bugfix", {"turn": 2}) is None
     cfg = {"default": "small", "rules": [{"name": "hard-hint", "when": {"hint": "hard"}, "use": "big"}],
            "classifier": "does-not-exist.json"}
     assert router.route("bugfix", {"turn": 2}, cfg) == ("small", "default")
     assert router.route("bugfix", {"turn": 2, "hint": "hard"}, cfg) == ("big", "rule:hard-hint")
     # a file that exists on disk (config dir) is used
-    p = Path(mend_env) / "config" / "router_v2_test.json"
+    p = Path(agentsdoc_env) / "config" / "router_v2_test.json"
     p.write_text(json.dumps(_model()))
     assert router.route("bugfix", {"turn": 2}, {**cfg, "classifier": "router_v2_test.json"}) == ("big", "classifier")
     # an unreadable file is a fallback too, not a crash
@@ -101,10 +101,10 @@ def test_gateway_reads_model_from_version_and_records_features():
     cfg["classifier"] = "router_v2.json"
     files["routing.yaml"] = yaml.safe_dump(cfg)
     vid = versioning.register(files, note="test v2")
-    with mend.run(agent="rtv2", task_type="bugfix", version=vid) as run:
+    with agentsdoc.run(agent="rtv2", task_type="bugfix", version=vid) as run:
         resp = run.client().chat.completions.with_raw_response.create(
             model="auto", messages=[{"role": "user", "content": "hi"}])
-        assert resp.headers["x-mend-route-reason"] == "classifier" and resp.headers["x-mend-model"] == "big"
+        assert resp.headers["x-agentsdoc-route-reason"] == "classifier" and resp.headers["x-agentsdoc-model"] == "big"
     with db.engine().connect() as c:
         row = c.execute(select(schema.route_features).where(schema.route_features.c.run_id == run.id)).mappings().one()
     assert row["model"] == "big" and row["features"]["turn"] == 0 and "last_tool" in row["features"]
@@ -136,7 +136,7 @@ def _rt_tasks():
 
 def _rt_run_task(task, **kw):
     kw.setdefault("reraise", False)
-    with mend.run(agent="rtfake", task_type=task["task_type"], task_id=task["id"], task_input=task["input"],
+    with agentsdoc.run(agent="rtfake", task_type=task["task_type"], task_id=task["id"], task_input=task["input"],
                   **kw) as run:
         client = run.client()
         msgs = [{"role": "user", "content": task["input"]["q"]}]
@@ -155,16 +155,16 @@ def _rt_run_task(task, **kw):
 
 @pytest.fixture
 def rt_agent(monkeypatch):
-    mod = types.ModuleType("mend_rtfake_agent")
+    mod = types.ModuleType("agentsdoc_rtfake_agent")
     mod.load_tasks = _rt_tasks
     mod.run_task = _rt_run_task
-    monkeypatch.setitem(sys.modules, "mend_rtfake_agent", mod)
-    monkeypatch.setattr(agents, "AGENTS", {"rtfake": "mend_rtfake_agent"})
+    monkeypatch.setitem(sys.modules, "agentsdoc_rtfake_agent", mod)
+    monkeypatch.setattr(agents, "AGENTS", {"rtfake": "agentsdoc_rtfake_agent"})
     return mod
 
 
-def test_train_router_end_to_end(rt_agent, mend_env):
-    from mend import router_train as rt
+def test_train_router_end_to_end(rt_agent, agentsdoc_env):
+    from agentsdoc import router_train as rt
     res = rt.train_router(["rtfake"], explore_repeats=3, sweep_repeats=1, eval_repeats=2,
                           thresholds=(0.3, 0.6, 0.95), concurrency=2, epochs=200)
     m = res.model
@@ -181,7 +181,7 @@ def test_train_router_end_to_end(rt_agent, mend_env):
     p = rt.write_model(m)
     assert json.loads(p.read_text())["kind"] == "logreg"
     rt.apply_to_config()
-    cfg = yaml.safe_load((Path(mend_env) / "config" / "routing.yaml").read_text())
+    cfg = yaml.safe_load((Path(agentsdoc_env) / "config" / "routing.yaml").read_text())
     assert cfg["classifier"] == "router_v2.json"
     assert all("task_type" not in (r.get("when") or {}) for r in cfg["rules"])
     md = rt.report_markdown(res)

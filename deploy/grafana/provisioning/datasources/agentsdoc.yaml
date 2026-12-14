@@ -1,0 +1,58 @@
+# Provisioned data sources. UIDs are fixed so dashboards can reference them.
+apiVersion: 1
+
+datasources:
+  # The Agent’s Doc database: runs, llm_calls, tool_calls, incidents, releases, chaos_events, eval_results ...
+  - name: Agent’s Doc DB
+    uid: agentsdoc-postgres
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: postgres:5432
+    user: agentsdoc
+    isDefault: true
+    jsonData:
+      database: agentsdoc
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+      maxOpenConns: 5
+      maxIdleConns: 2
+    secureJsonData:
+      password: agentsdoc
+
+  - name: Prometheus
+    uid: agentsdoc-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
+
+  - name: Tempo
+    uid: agentsdoc-tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      nodeGraph:
+        enabled: true
+      search:
+        hide: false
+      traceQuery:
+        timeShiftEnabled: true
+        spanStartTimeShift: "-1h"
+        spanEndTimeShift: "1h"
+      # From a span, jump to the gateway's Prometheus metrics for the same model.
+      tracesToMetrics:
+        datasourceUid: agentsdoc-prometheus
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        tags:
+          - key: gen_ai.request.model
+            value: model
+        queries:
+          - name: Model call rate
+            query: sum(rate(agentsdoc_llm_requests_total{$$__tags}[5m]))
+          - name: Model latency p95
+            query: histogram_quantile(0.95, sum by (le) (rate(agentsdoc_llm_latency_seconds_bucket{$$__tags}[5m])))

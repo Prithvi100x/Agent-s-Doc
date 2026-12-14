@@ -1,4 +1,4 @@
-"""Build deploy/grafana/dashboards/mend-overview.json (the provisioned "Mend overview" dashboard).
+"""Build deploy/grafana/dashboards/agentsdoc-overview.json (the provisioned "Agent’s Doc overview" dashboard).
 
 The dashboard is generated so the SQL lives in one readable place and stays consistent
 (filters, data source ids, layout). Re-run after editing:
@@ -6,7 +6,7 @@ The dashboard is generated so the SQL lives in one readable place and stays cons
     python deploy/grafana/build_dashboard.py
 
 tests/test_ops.py checks that the committed JSON matches this script's output and that
-every SQL query only uses tables and columns that exist in mend/db/schema.py.
+every SQL query only uses tables and columns that exist in agentsdoc/db/schema.py.
 
 All SQL is Postgres syntax and uses Grafana's macros ($__timeFilter, $__timeGroupAlias ...).
 Filters: ${agent} and ${source} are multi-value variables whose "All" value is the literal
@@ -18,11 +18,11 @@ import json
 from pathlib import Path
 from urllib.parse import quote
 
-OUT = Path(__file__).resolve().parent / "dashboards" / "mend-overview.json"
+OUT = Path(__file__).resolve().parent / "dashboards" / "agentsdoc-overview.json"
 
-PG = {"type": "grafana-postgresql-datasource", "uid": "mend-postgres"}
-PROM = {"type": "prometheus", "uid": "mend-prometheus"}
-TEMPO = {"type": "tempo", "uid": "mend-tempo"}
+PG = {"type": "grafana-postgresql-datasource", "uid": "agentsdoc-postgres"}
+PROM = {"type": "prometheus", "uid": "agentsdoc-prometheus"}
+TEMPO = {"type": "tempo", "uid": "agentsdoc-tempo"}
 
 ALL = "'__all__'"
 
@@ -146,13 +146,13 @@ def tempo_explore_url() -> str:
 
 # ---------------------------------------------------------------- panels -------------------------
 INTRO = """\
-**Mend overview.** Runs, failures, cost and latency of the agents Mend watches, read straight from the
-Mend database (Postgres), plus gateway metrics from Prometheus and traces in Tempo.
+**Agent’s Doc overview.** Runs, failures, cost and latency of the agents Agent’s Doc watches, read straight from the
+Agent’s Doc database (Postgres), plus gateway metrics from Prometheus and traces in Tempo.
 
-**Demo traffic is generated.** Rows with `source = traffic` come from Mend's traffic generator
+**Demo traffic is generated.** Rows with `source = traffic` come from Agent’s Doc's traffic generator
 (scheduled synthetic tasks), `eval` from eval runs, `replay` from shadow replays and `chaos` from
 fault-injection drills; only `real` is organic use. Use the **source** filter above to include or exclude
-them. When the gateway runs with `MEND_BACKEND=sim`, answers come from the *sim* test-double model, not a
+them. When the gateway runs with `AGENTSDOC_BACKEND=sim`, answers come from the *sim* test-double model, not a
 real LLM: the "Sim share" tile shows how much of the data that is. Costs for local models
 are list-price equivalents, not money spent.
 
@@ -197,7 +197,7 @@ def build() -> dict:
         f"FROM llm_calls l LEFT JOIN runs r ON r.id = l.run_id "
         f"WHERE $__timeFilter(l.created_at) AND {llm_filter()}", "table"),
         unit="percentunit", decimals=0,
-        desc="Share of model calls answered by the sim test double (MEND_BACKEND=sim) instead of a real "
+        desc="Share of model calls answered by the sim test double (AGENTSDOC_BACKEND=sim) instead of a real "
              "model. Anything above 0% means those numbers are simulated."), 3, 4)
 
     # ---- runs ---------------------------------------------------------------------------------
@@ -225,7 +225,7 @@ def build() -> dict:
 
     # ---- releases -----------------------------------------------------------------------------
     L.row("Canary vs baseline")
-    # Same evidence as the release controller (mend/release/controller.py): runs of the release's
+    # Same evidence as the release controller (agentsdoc/release/controller.py): runs of the release's
     # agent on its baseline/candidate version, started while the release was active, eval excluded;
     # live arms baseline/canary plus the shadow-replay arms.
     L.add(timeseries("Failure rate: canary vs baseline", [sql(
@@ -237,7 +237,7 @@ def build() -> dict:
         f"WHERE $__timeFilter(r.started_at) AND r.status IN ('success', 'failed', 'error') "
         f"AND r.arm IN ('baseline', 'canary', 'shadow-baseline', 'shadow-canary') AND r.source <> 'eval' "
         f"AND {run_filter('r')} GROUP BY 1, 2 ORDER BY 1")], unit="percentunit", max_=1,
-        desc="Failure rate by runs.arm while a release is in progress (what `mend release tick` compares): "
+        desc="Failure rate by runs.arm while a release is in progress (what `agentsdoc release tick` compares): "
              "live baseline vs canary, and the shadow replay of recent tasks on both versions.",
         overrides=[{"matcher": {"id": "byName", "options": "canary"},
                     "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "purple"}}]},
@@ -342,27 +342,27 @@ def build() -> dict:
 
     # ---- gateway (Prometheus) -----------------------------------------------------------------
     L.row("Gateway (Prometheus)")
-    L.add(stat("Gateway scrape", promq('max(up{job="mend-gateway"})', "up"), ds=PROM,
-               desc="1 when Prometheus can scrape the gateway on the host (mend gateway).",
+    L.add(stat("Gateway scrape", promq('max(up{job="agentsdoc-gateway"})', "up"), ds=PROM,
+               desc="1 when Prometheus can scrape the gateway on the host (agentsdoc gateway).",
                thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}]), 4, 8)
     L.add(timeseries("Gateway request rate by model", [promq(
-        "sum by (model, status) (rate(mend_llm_requests_total[$__rate_interval]))", "{{model}} {{status}}")],
+        "sum by (model, status) (rate(agentsdoc_llm_requests_total[$__rate_interval]))", "{{model}} {{status}}")],
         unit="reqps", ds=PROM, desc="Model calls per second through the gateway."), 10, 8)
     L.add(timeseries("Model call latency (histogram quantiles)", [
-        promq("histogram_quantile(0.5, sum by (le) (rate(mend_llm_latency_seconds_bucket[$__rate_interval])))",
+        promq("histogram_quantile(0.5, sum by (le) (rate(agentsdoc_llm_latency_seconds_bucket[$__rate_interval])))",
               "p50"),
-        promq("histogram_quantile(0.95, sum by (le) (rate(mend_llm_latency_seconds_bucket[$__rate_interval])))",
+        promq("histogram_quantile(0.95, sum by (le) (rate(agentsdoc_llm_latency_seconds_bucket[$__rate_interval])))",
               "p95", "B"),
-        promq("histogram_quantile(0.99, sum by (le) (rate(mend_llm_latency_seconds_bucket[$__rate_interval])))",
+        promq("histogram_quantile(0.99, sum by (le) (rate(agentsdoc_llm_latency_seconds_bucket[$__rate_interval])))",
               "p99", "C")], unit="s", ds=PROM), 10, 8)
     L.add(timeseries("Gateway overhead (excluding the model call)", [
-        promq("histogram_quantile(0.5, sum by (le) (rate(mend_gateway_overhead_seconds_bucket"
+        promq("histogram_quantile(0.5, sum by (le) (rate(agentsdoc_gateway_overhead_seconds_bucket"
               "[$__rate_interval])))", "p50"),
-        promq("histogram_quantile(0.95, sum by (le) (rate(mend_gateway_overhead_seconds_bucket"
+        promq("histogram_quantile(0.95, sum by (le) (rate(agentsdoc_gateway_overhead_seconds_bucket"
               "[$__rate_interval])))", "p95", "B")], unit="s", ds=PROM,
         desc="Routing, bookkeeping and DB writes the gateway adds on top of the model."), 12, 8)
     L.add(timeseries("Gateway spend rate", [
-        promq("sum by (model) (rate(mend_llm_cost_usd_total[$__rate_interval])) * 3600", "{{model}} $/h")],
+        promq("sum by (model) (rate(agentsdoc_llm_cost_usd_total[$__rate_interval])) * 3600", "{{model}} $/h")],
         unit="currencyUSD", ds=PROM, desc="Spend rate per hour by model (list-price equivalent)."), 12, 8)
 
     annotations = {"list": [
@@ -390,7 +390,7 @@ def build() -> dict:
          "current": {"selected": True, "text": ["All"], "value": ["$__all"]}, "options": [], "sort": 1},
         {"name": "source", "label": "source", "type": "custom", "multi": True, "includeAll": True,
          "allValue": ALL, "query": "real,traffic,eval,replay,chaos",
-         "description": "real = organic use; traffic = generated demo traffic; eval/replay/chaos = Mend's own "
+         "description": "real = organic use; traffic = generated demo traffic; eval/replay/chaos = Agent’s Doc's own "
                         "eval runs, shadow replays and fault drills.",
          "current": {"selected": True, "text": ["All"], "value": ["$__all"]},
          "options": []},
@@ -399,9 +399,9 @@ def build() -> dict:
     ]}
 
     return {
-        "uid": "mend-overview",
-        "title": "Mend overview",
-        "tags": ["mend"],
+        "uid": "agentsdoc-overview",
+        "title": "Agent’s Doc overview",
+        "tags": ["agentsdoc"],
         "timezone": "browser",
         "editable": True,
         "graphTooltip": 1,
@@ -414,7 +414,7 @@ def build() -> dict:
         "liveNow": False,
         "links": [{"title": "Traces (Tempo)", "type": "link", "icon": "external link",
                    "url": "/explore?schemaVersion=1&orgId=1&panes=" + quote(json.dumps(
-                       {"t": {"datasource": "mend-tempo", "queries": [
+                       {"t": {"datasource": "agentsdoc-tempo", "queries": [
                            {"refId": "A", "datasource": TEMPO, "queryType": "traceqlSearch",
                             "filters": []}], "range": {"from": "now-1h", "to": "now"}}},
                        separators=(",", ":")), safe="")}],

@@ -16,8 +16,8 @@ jobs:
     timeout-minutes: 10
     env:
       # Tests use SQLite, the in-process gateway and the deterministic "sim" model (see tests/conftest.py).
-      MEND_BACKEND: sim
-      MEND_TRACING: "0"
+      AGENTSDOC_BACKEND: sim
+      AGENTSDOC_TRACING: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

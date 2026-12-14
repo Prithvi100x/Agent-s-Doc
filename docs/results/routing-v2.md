@@ -3,7 +3,7 @@
 > **Sim model results** (deterministic test double, not a real LLM). The sim "small" and "big" tiers have fixed
 > skills, so these numbers show the method and the plumbing, not real model quality. Cost is the list-price
 > equivalent from `config/models.yaml` (small $0.10/$0.30, big $0.60/$1.20 per 1M tokens in/out). Retrain and
-> re-evaluate on real models on the Mac: `mend router train -a fixit -a helpdesk -a oss` (about 20 minutes on sim).
+> re-evaluate on real models on the Mac: `agentsdoc router train -a fixit -a helpdesk -a oss` (about 20 minutes on sim).
 
 ## Result
 
@@ -34,7 +34,7 @@ With `classifier: router_v2.json` active, four existing tests fail (`test_core` 
 reason; `test_helpdesk`'s small-vs-big and budget-trap tests and `test_loop`'s truncation end-to-end test
 expect the failures that default routing used to produce). v2 escalates exactly the calls where those demo
 failures happen (after a failing tool result, on the decision turns), so the self-healing demos lose part of
-their failure supply. Switching is one command, `mend router apply`, once those demos pin their routing
+their failure supply. Switching is one command, `agentsdoc router apply`, once those demos pin their routing
 (e.g. a `small-only` config version) instead of relying on the default. The trained model is in
 `config/router_v2.json`; the full result (every number on this page) in `docs/results/routing-v2.json`.
 
@@ -47,10 +47,10 @@ cheaper or better beyond the margin), and report the Ledger gap here instead of 
 
 **What the model predicts.** For one model call, `P(the run succeeds | this call goes to the small model)`,
 from what the gateway knows at call time. Decision rule: small, unless that probability is below the threshold
-(0.75); then big. The generic rules (long context, `X-Mend-Hint: hard`, turn >= 12) still run first.
+(0.75); then big. The generic rules (long context, `X-Agentsdoc-Hint: hard`, turn >= 12) still run first.
 
 **Features** (all computed by the gateway from the request, never task ids or content; `_features` in
-`mend/gateway/app.py` was extended additively with `router_v2.message_signals`): task type, turn (assistant
+`agentsdoc/gateway/app.py` was extended additively with `router_v2.message_signals`): task type, turn (assistant
 messages so far, bucketed 0, 1, 2, 3, 4, 5, 6-7, 8-11, 12+), log prompt size, number of tools offered, the name
 of the last tool called, whether the last tool result was an error (`error...`, `An error occurred...`,
 `Traceback`) or reported a failure (`failed`, `error`, `not found`, ...), the number of tool errors so far, and
@@ -78,7 +78,7 @@ cheapest threshold whose pooled pass rate is within the noise margin (3 pp, the 
 router v1) of big-only. 0.70 was cheaper but 5.5 pp short; 0.75 is 2.4 pp short of big-only.
 
 **Held-out evaluation.** The golden sets of all three agents, which were not used in any step above, 3
-repeats, `mend eval`'s runner (program checks; the judge for Helpdesk's rubric cases), same seeds
+repeats, `agentsdoc eval`'s runner (program checks; the judge for Helpdesk's rubric cases), same seeds
 (`rt-heldout:<case>:<repeat>`) for v1, v2, small-only and big-only.
 
 **What the model learned** (largest weights, log-odds of success when the call goes small): a failing test
@@ -92,7 +92,7 @@ A first run with Fixit and Helpdesk only (same pipeline, before Ledger existed) 
 held-out numbers (Fixit 94.7% at $0.00155, Helpdesk 97.5% at $0.00085, threshold 0.75), so the result is not a
 lucky draw of one training run.
 
-## Tables from `mend router train`
+## Tables from `agentsdoc router train`
 
 _sim model results (deterministic test double, not a real LLM); agents `fixit`, `helpdesk`, `oss`; trained on fixit: 100 tasks (sets != golden), helpdesk: 51 tasks (sets != golden), oss: 12 tasks (sets != golden); evaluated on the held-out `golden` set._
 
@@ -192,7 +192,7 @@ Largest weights (log-odds of success when the call goes small):
 * **v1 had a home advantage on Fixit:** its rules were tuned on the same golden set used here
   (docs/results/routing-v1.md). v2 never saw those tasks and still matched it.
 * **Small held-out sets.** Ledger has 8 golden tasks (24 runs; CI 69-96%). Differences under ~3 pp are noise
-  (`mend eval-noise`). Repeats of a case are not independent, so the intervals are optimistic.
+  (`agentsdoc eval-noise`). Repeats of a case are not independent, so the intervals are optimistic.
 * **One threshold for all agents.** The threshold is chosen on the pooled train split, so the agent with the
   most tasks (Fixit) dominates it; a per-task-type threshold is a possible refinement.
 * **The label is the run outcome,** so a call's label also reflects the calls after it; the explore data and
@@ -202,8 +202,8 @@ Largest weights (log-odds of success when the call goes small):
 
 ```bash
 pip install -e '.[oss]'                                    # for the Ledger agent
-MEND_BACKEND=sim mend router train -a fixit -a helpdesk -a oss --report routing-v2-tables.md --json routing-v2.json
-mend router show                                            # threshold, provenance, weights
-mend router explain -t bugfix --turn 3 --last-tool run_tests --last-tool-failure   # -> big (P = 0.51)
-mend router apply                                           # switch routing.yaml to v2
+AGENTSDOC_BACKEND=sim agentsdoc router train -a fixit -a helpdesk -a oss --report routing-v2-tables.md --json routing-v2.json
+agentsdoc router show                                            # threshold, provenance, weights
+agentsdoc router explain -t bugfix --turn 3 --last-tool run_tests --last-tool-failure   # -> big (P = 0.51)
+agentsdoc router apply                                           # switch routing.yaml to v2
 ```

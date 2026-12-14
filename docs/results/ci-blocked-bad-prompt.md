@@ -3,7 +3,7 @@
 > **Sim model results.** CI runs on the deterministic "sim" test-double model (GitHub runners have no
 > GPU and free API tiers have small daily caps). These numbers show the gate mechanics work; they are not a
 > measure of a real LLM. Rerun with real models on the Mac:
-> `mend eval --agent fixit --set smoke --config-dir /tmp/pr_config --compare-config-dir config --fail-on-regression`
+> `agentsdoc eval --agent fixit --set smoke --config-dir /tmp/pr_config --compare-config-dir config --fail-on-regression`
 
 ## The change
 
@@ -21,12 +21,12 @@ A "PR" that deletes the instruction to re-run the tests after an edit from `conf
 ## What was run (exactly what `.github/workflows/eval-gate.yml` does)
 
 ```bash
-export MEND_BACKEND=sim MEND_GATEWAY_URL=embedded MEND_TRACING=0 MEND_SIM_DELAY=0
-export MEND_DB_URL=sqlite:////tmp/cigate/mend-eval.db
+export AGENTSDOC_BACKEND=sim AGENTSDOC_GATEWAY_URL=embedded AGENTSDOC_TRACING=0 AGENTSDOC_SIM_DELAY=0
+export AGENTSDOC_DB_URL=sqlite:////tmp/cigate/agentsdoc-eval.db
 # base branch config/ and the base branch's measured noise -> /tmp/cigate/base (CI: git archive origin/$BASE_REF)
 cp -r config /tmp/cigate/base/config && cp evals/noise/fixit-smoke.json /tmp/cigate/base/evals/noise/
 cp -r config /tmp/cigate/pr_config && sed -i '/run the tests again/d' /tmp/cigate/pr_config/prompts/fixit/system.md
-mend eval --agent fixit --set smoke --config-dir /tmp/cigate/pr_config --repeats 3 --concurrency 4 \
+agentsdoc eval --agent fixit --set smoke --config-dir /tmp/cigate/pr_config --repeats 3 --concurrency 4 \
   --json /tmp/cigate/eval-gate.json --markdown "$GITHUB_STEP_SUMMARY" \
   --compare-config-dir /tmp/cigate/base/config --fail-on-regression \
   --noise-file /tmp/cigate/base/evals/noise/fixit-smoke.json
@@ -35,7 +35,7 @@ mend eval --agent fixit --set smoke --config-dir /tmp/cigate/pr_config --repeats
 Result: **exit code 1 (job fails)** in 35 s of wall time for 120 Fixit runs (20 smoke cases x 3 repeats x 2 configs).
 
 The noise margin comes from `evals/noise/fixit-smoke.json` (made with
-`mend eval-noise --agent fixit --set smoke --runs 4 --repeats 3 --out evals/noise/fixit-smoke.json`):
+`agentsdoc eval-noise --agent fixit --set smoke --runs 4 --repeats 3 --out evals/noise/fixit-smoke.json`):
 the unchanged config scored 96.7%, 100%, 100%, 100% with four different seeds, so the suite margin is 3.3 pp;
 checks that never varied use the 2 pp floor. CI reads this file from the base branch, so a PR cannot widen its
 own margin.

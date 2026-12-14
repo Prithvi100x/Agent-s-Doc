@@ -1,4 +1,4 @@
-"""Tests for the gate (mend/evals/gate.py) and the investigator, on a tiny fake agent.
+"""Tests for the gate (agentsdoc/evals/gate.py) and the investigator, on a tiny fake agent.
 
 "fakeloop" is written to a temp package (so code proposals can patch a real file and the
 gate can run the patched copy in a subprocess). Its sim policy is a deterministic double of
@@ -17,20 +17,20 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from mend import agents, chaos, db, detector, investigator, traffic, versioning
-from mend.db import schema
-from mend.detector import learn
-from mend.evals import cases as case_store
-from mend.evals import gate
-from mend.investigator.sim_policy import MODE_ENV, make_diff
+from agentsdoc import agents, chaos, db, detector, investigator, traffic, versioning
+from agentsdoc.db import schema
+from agentsdoc.detector import learn
+from agentsdoc.evals import cases as case_store
+from agentsdoc.evals import gate
+from agentsdoc.investigator.sim_policy import MODE_ENV, make_diff
 
 FAKE_AGENT = textwrap.dedent('''
     """fakeloop: a deterministic stand-in agent for gate tests."""
     import json
 
-    import mend
-    from mend.llm import sim
-    from mend.llm.sim import tool_call
+    import agentsdoc
+    from agentsdoc.llm import sim
+    from agentsdoc.llm.sim import tool_call
 
     AGENT = "fakeloop"
     TOOLS = [{"type": "function", "function": {"name": "run_checks", "description": "Run the checks.",
@@ -46,7 +46,7 @@ FAKE_AGENT = textwrap.dedent('''
                 + "=" * 30 + f" {'1 passed' if ok else '1 failed'} in 0.01s " + "=" * 30)
 
 
-    @mend.tool
+    @agentsdoc.tool
     def run_checks(n):
         return _report(n)
 
@@ -65,7 +65,7 @@ FAKE_AGENT = textwrap.dedent('''
     def run_task(task, **kw):
         n = task["input"]["n"]
         kw.setdefault("reraise", False)
-        with mend.run(agent=AGENT, task_type=task.get("task_type"), task_id=task["id"], task_input=task["input"],
+        with agentsdoc.run(agent=AGENT, task_type=task.get("task_type"), task_id=task["id"], task_input=task["input"],
                       **kw) as run:
             client = run.client()
             messages = [{"role": "system", "content": run.prompt("fakeloop/system")},
@@ -112,16 +112,16 @@ PROMPT = ("You are a careful agent that repairs small widgets. " * 30 + "\n\n"
 
 
 @pytest.fixture
-def fake_repo(mend_env, monkeypatch, tmp_path):
+def fake_repo(agentsdoc_env, monkeypatch, tmp_path):
     repo = tmp_path / "repo"
     pkg = repo / "fakeloop"
     pkg.mkdir(parents=True)
     (pkg / "__init__.py").write_text("")
     (pkg / "agent.py").write_text(FAKE_AGENT)
-    monkeypatch.setenv("MEND_HOME", str(repo))
+    monkeypatch.setenv("AGENTSDOC_HOME", str(repo))
     monkeypatch.syspath_prepend(str(repo))
     monkeypatch.setattr(agents, "AGENTS", {"fakeloop": "fakeloop.agent"})
-    cfg = Path(mend_env) / "config"
+    cfg = Path(agentsdoc_env) / "config"
     (cfg / "prompts" / "fakeloop").mkdir(parents=True, exist_ok=True)
     (cfg / "prompts" / "fakeloop" / "system.md").write_text(PROMPT)
     yield repo
@@ -228,8 +228,8 @@ def test_static_policy_rejects_protected_paths_and_check_edits(fake_repo):
         ("prompt", {"prompts/helpdesk/system.md": "x"}, "may only edit prompts/fakeloop"),
         ("config", {"models.yaml": "aliases: {}\n"}, "model aliases and prices"),
         ("config", {"guardrails.yaml": files["guardrails.yaml"]}, "a config change may only edit routing.yaml"),
-        ("code", make_diff("mend/evals/gate.py", "a\n", "b\n"), "the eval suite and the gate"),
-        ("code", make_diff("mend/approvals.py", "a\n", "b\n"), "the approval rules"),
+        ("code", make_diff("agentsdoc/evals/gate.py", "a\n", "b\n"), "the eval suite and the gate"),
+        ("code", make_diff("agentsdoc/approvals.py", "a\n", "b\n"), "the approval rules"),
         ("code", make_diff("tests/test_x.py", "a\n", "b\n"), "the test suite"),
         ("code", make_diff("deploy/postgres/roles.sql", "a\n", "b\n"), "privilege-separation policy"),
         ("code", make_diff("fakeloop/sim_policy.py", "a\n", "b\n"), "sim test double"),
@@ -293,8 +293,8 @@ def test_gate_needs_confirmed_case_and_protected_thresholds(fake_repo):
 
 
 def test_schema_rejects_malformed_proposals(fake_repo):
-    from mend.investigator import prompt
-    from mend.investigator import schema as pschema
+    from agentsdoc.investigator import prompt
+    from agentsdoc.investigator import schema as pschema
     cfg = versioning.load_files(versioning.active_version("fakeloop"))
     raw = {"proposals": [
         {"cause": "x", "type": "prompt", "change": {"prompts/fakeloop/system.md": "new"}, "expected_effect": "y",
@@ -316,16 +316,16 @@ def test_schema_rejects_malformed_proposals(fake_repo):
     assert prompt.parse_reply("no json here") is None
 
 
-def test_investigator_isolated_subprocess(fake_repo, monkeypatch, mend_env):
+def test_investigator_isolated_subprocess(fake_repo, monkeypatch, agentsdoc_env):
     inc = _incident_with_cases()
-    monkeypatch.setenv("MEND_INVESTIGATOR_DB_URL", f"sqlite:///{Path(mend_env) / 'mend.db'}")
+    monkeypatch.setenv("AGENTSDOC_INVESTIGATOR_DB_URL", f"sqlite:///{Path(agentsdoc_env) / 'agentsdoc.db'}")
     res = investigator.investigate(inc["id"])
     assert res.isolated and res.proposal_ids
     with db.engine().connect() as c:
         run = c.execute(select(schema.runs).where(schema.runs.c.id == res.run_id)).mappings().first()
     assert run["agent"] == "investigator" and run["source"] == "investigator"
     # evidence never contains holdout inputs or the chaos answer key
-    from mend.investigator import evidence
+    from agentsdoc.investigator import evidence
     ev = evidence.build(inc["id"])
     holdout = [c for c in learn.incident_cases(inc["id"]) if c["set"] == "holdout"]
     blob = json.dumps(ev)

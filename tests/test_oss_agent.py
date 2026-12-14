@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy import select
 
 from examples.oss_agent import ledger
-from mend import agents, db
-from mend.db import schema
+from agentsdoc import agents, db
+from agentsdoc.db import schema
 
 
 def test_task_bank_and_safe_eval():
@@ -59,8 +59,8 @@ def test_agent_runs_through_gateway_with_sim():
 
 def test_big_model_beats_small_on_compare_tasks():
     pytest.importorskip("agents", reason="optional extra 'oss' (openai-agents) not installed")
-    from mend import versioning
-    from mend.evals.routing_compare import variant_files
+    from agentsdoc import versioning
+    from agentsdoc.evals.routing_compare import variant_files
     mod = agents.get("oss")
     files = versioning.snapshot_dir()
     small = versioning.register(variant_files(files, "small"))
@@ -80,7 +80,7 @@ def test_tool_error_is_retried(monkeypatch):
     pytest.importorskip("agents", reason="optional extra 'oss' (openai-agents) not installed")
     import types
 
-    from mend import chaos
+    from agentsdoc import chaos
     mod = agents.get("oss")
     draws = iter([0.0])                      # the first get_spending call fails, later ones succeed
     monkeypatch.setattr(chaos, "random", types.SimpleNamespace(random=lambda: next(draws, 0.99)))

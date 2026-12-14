@@ -10,12 +10,12 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from mend.db import schema
+from agentsdoc.db import schema
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
 COMPOSE = DEPLOY / "docker-compose.yml"
-DASHBOARD = DEPLOY / "grafana" / "dashboards" / "mend-overview.json"
+DASHBOARD = DEPLOY / "grafana" / "dashboards" / "agentsdoc-overview.json"
 
 
 def _mem_mb(v: str) -> float:
@@ -37,7 +37,7 @@ def dashboard() -> dict:
 
 # ---------------------------------------------------------------- compose -------------------------
 def test_compose_services_and_project_name(compose):
-    assert compose["name"] == "mend"
+    assert compose["name"] == "agentsdoc"
     assert set(compose["services"]) == {"postgres", "otel-collector", "tempo", "prometheus", "grafana"}
 
 
@@ -65,7 +65,7 @@ def test_ports_bound_to_localhost_only(compose):
 
 def test_postgres_and_prometheus_settings(compose):
     pg = compose["services"]["postgres"]
-    assert pg["environment"] == {"POSTGRES_USER": "mend", "POSTGRES_PASSWORD": "mend", "POSTGRES_DB": "mend"}
+    assert pg["environment"] == {"POSTGRES_USER": "agentsdoc", "POSTGRES_PASSWORD": "agentsdoc", "POSTGRES_DB": "agentsdoc"}
     assert "healthcheck" in pg and any("pgdata" in v for v in pg["volumes"])
     prom = compose["services"]["prometheus"]
     assert "host.docker.internal:host-gateway" in prom["extra_hosts"]
@@ -95,17 +95,17 @@ def test_collector_tempo_prometheus_configs():
 
     prom = yaml.safe_load((DEPLOY / "prometheus.yml").read_text())
     targets = {j["job_name"]: j["static_configs"][0]["targets"] for j in prom["scrape_configs"]}
-    assert targets["mend-gateway"] == ["host.docker.internal:8787"]
+    assert targets["agentsdoc-gateway"] == ["host.docker.internal:8787"]
     assert targets["otel-collector"] == ["otel-collector:8888"]
 
 
 def test_grafana_datasources():
-    ds = yaml.safe_load((DEPLOY / "grafana" / "provisioning" / "datasources" / "mend.yaml").read_text())
+    ds = yaml.safe_load((DEPLOY / "grafana" / "provisioning" / "datasources" / "agentsdoc.yaml").read_text())
     by_uid = {d["uid"]: d for d in ds["datasources"]}
-    assert by_uid["mend-postgres"]["type"] == "grafana-postgresql-datasource"
-    assert by_uid["mend-postgres"]["jsonData"]["database"] == "mend"
-    assert by_uid["mend-prometheus"]["type"] == "prometheus"
-    assert by_uid["mend-tempo"]["type"] == "tempo"
+    assert by_uid["agentsdoc-postgres"]["type"] == "grafana-postgresql-datasource"
+    assert by_uid["agentsdoc-postgres"]["jsonData"]["database"] == "agentsdoc"
+    assert by_uid["agentsdoc-prometheus"]["type"] == "prometheus"
+    assert by_uid["agentsdoc-tempo"]["type"] == "tempo"
 
 
 # ---------------------------------------------------------------- dashboard -----------------------
@@ -125,7 +125,7 @@ def test_dashboard_matches_builder():
 
 
 def test_dashboard_structure(dashboard):
-    assert dashboard["title"] == "Mend overview" and dashboard["uid"] == "mend-overview"
+    assert dashboard["title"] == "Agent’s Doc overview" and dashboard["uid"] == "agentsdoc-overview"
     ids = [p["id"] for p in dashboard["panels"]]
     assert len(ids) == len(set(ids))
     names = {v["name"] for v in dashboard["templating"]["list"]}
@@ -142,7 +142,7 @@ def test_dashboard_structure(dashboard):
 def test_trace_link_points_at_tempo(dashboard):
     links = [pr["value"][0]["url"] for p in dashboard["panels"]
              for o in p.get("fieldConfig", {}).get("overrides", []) for pr in o["properties"] if pr["id"] == "links"]
-    assert links and "mend-tempo" in links[0] and "${__value.raw}" in links[0]
+    assert links and "agentsdoc-tempo" in links[0] and "${__value.raw}" in links[0]
 
 
 SQL_WORDS = set("""
@@ -199,7 +199,7 @@ def test_dashboard_sql_is_grafana_postgres(dashboard):
         sql = q.get("rawSql")
         if not sql:
             continue
-        assert q["datasource"]["uid"] == "mend-postgres", title
+        assert q["datasource"]["uid"] == "agentsdoc-postgres", title
         assert "strftime" not in sql and "datetime(" not in sql, f"{title}: SQLite syntax"
         if "started_at" in sql and "FROM runs" in sql and "$__time" not in sql:
             pytest.fail(f"{title}: runs query without a time filter")
@@ -207,19 +207,19 @@ def test_dashboard_sql_is_grafana_postgres(dashboard):
 
 # ---------------------------------------------------------------- CLI -----------------------------
 def test_ops_commands_registered():
-    from mend.cli.main import app
+    from agentsdoc.cli.main import app
     names = {c.name for c in app.registered_commands}
     assert {"up", "down", "doctor", "gateway", "status"} <= names
 
 
 def test_compose_file_found_from_repo_root():
-    from mend.cli import cmd_ops
+    from agentsdoc.cli import cmd_ops
     assert cmd_ops.compose_file() == COMPOSE
     assert cmd_ops.compose_cmd("up", "-d")[:4] == ["docker", "compose", "-f", str(COMPOSE)]
 
 
 def test_required_ollama_models_and_keys():
-    from mend.cli import cmd_ops
+    from agentsdoc.cli import cmd_ops
     cfg = {"aliases": {"small": {"chain": ["ollama/qwen3:4b", "sim/small"]},
                        "big": {"chain": ["groq/x", "ollama/qwen3:8b", "ollama/qwen3:4b"]}},
            "providers": {"groq": {"key_env": "GROQ_API_KEY"}, "ollama": {"api_key": "ollama"}}}
@@ -230,12 +230,12 @@ def test_required_ollama_models_and_keys():
 def test_doctor_runs_with_nothing_up(monkeypatch):
     # Point every probe at closed ports so nothing is reachable.
     monkeypatch.setenv("OLLAMA_URL", "http://127.0.0.1:9/v1")
-    monkeypatch.setenv("MEND_OTLP_ENDPOINT", "http://127.0.0.1:9")
-    for v in ("MEND_GRAFANA_URL", "MEND_TEMPO_URL", "MEND_PROMETHEUS_URL", "MEND_COLLECTOR_HEALTH_URL"):
+    monkeypatch.setenv("AGENTSDOC_OTLP_ENDPOINT", "http://127.0.0.1:9")
+    for v in ("AGENTSDOC_GRAFANA_URL", "AGENTSDOC_TEMPO_URL", "AGENTSDOC_PROMETHEUS_URL", "AGENTSDOC_COLLECTOR_HEALTH_URL"):
         monkeypatch.setenv(v, "http://127.0.0.1:9")
-    from mend.cli import cmd_ops
-    from mend.cli.main import app
-    from mend.config import reset_settings
+    from agentsdoc.cli import cmd_ops
+    from agentsdoc.cli.main import app
+    from agentsdoc.config import reset_settings
     reset_settings()
     monkeypatch.setattr(cmd_ops, "check_docker", lambda: cmd_ops.Check("docker", cmd_ops.WARN, "skipped"))
     res = CliRunner().invoke(app, ["doctor"])
@@ -246,10 +246,10 @@ def test_doctor_runs_with_nothing_up(monkeypatch):
 
 
 def test_doctor_reports_missing_database(monkeypatch):
-    monkeypatch.setenv("MEND_DB_URL", "postgresql+psycopg://mend:mend@127.0.0.1:9/mend")
-    from mend.cli import cmd_ops
-    from mend.config import reset_settings
-    from mend import db
+    monkeypatch.setenv("AGENTSDOC_DB_URL", "postgresql+psycopg://agentsdoc:agentsdoc@127.0.0.1:9/agentsdoc")
+    from agentsdoc.cli import cmd_ops
+    from agentsdoc.config import reset_settings
+    from agentsdoc import db
     reset_settings()
     db.reset_engine()
     c = cmd_ops.check_db()
@@ -259,11 +259,11 @@ def test_doctor_reports_missing_database(monkeypatch):
 def test_status_counts():
     from datetime import timedelta
 
-    import mend
-    from mend import db
-    from mend.cli.main import app
+    import agentsdoc
+    from agentsdoc import db
+    from agentsdoc.cli.main import app
     for i in range(3):
-        with mend.run(agent="ops-test", task_type="t", source="traffic") as r:
+        with agentsdoc.run(agent="ops-test", task_type="t", source="traffic") as r:
             r.check("ok", i != 0)
     with db.engine().begin() as c:
         c.execute(schema.chaos_events.insert().values(id="c1", fault="slow_tool", target="x:*",
@@ -279,8 +279,8 @@ def test_status_counts():
 
 
 def test_up_fails_cleanly_without_docker(monkeypatch):
-    from mend.cli import cmd_ops
-    from mend.cli.main import app
+    from agentsdoc.cli import cmd_ops
+    from agentsdoc.cli.main import app
     monkeypatch.setattr(cmd_ops.subprocess, "call", lambda cmd: (_ for _ in ()).throw(FileNotFoundError()))
     res = CliRunner().invoke(app, ["up"])
     assert res.exit_code == 1
@@ -289,7 +289,7 @@ def test_up_fails_cleanly_without_docker(monkeypatch):
 
 def test_env_example_documents_settings():
     text = (ROOT / ".env.example").read_text()
-    for var in ("MEND_DB_URL", "MEND_GATEWAY_URL", "MEND_BACKEND", "OLLAMA_URL", "MEND_OTLP_ENDPOINT",
-                "MEND_TRACING", "GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "GITHUB_MODELS_TOKEN"):
+    for var in ("AGENTSDOC_DB_URL", "AGENTSDOC_GATEWAY_URL", "AGENTSDOC_BACKEND", "OLLAMA_URL", "AGENTSDOC_OTLP_ENDPOINT",
+                "AGENTSDOC_TRACING", "GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "GITHUB_MODELS_TOKEN"):
         assert var in text, var
-    assert "MEND_GATEWAY_URL=http://localhost:8787" in text
+    assert "AGENTSDOC_GATEWAY_URL=http://localhost:8787" in text

@@ -5,7 +5,7 @@
 
 Like examples/fixit/measure.py: it registers a config version identical to the live one
 except that routing.yaml always picks `--tier`, and runs every task pinned to it. Rubric
-tasks are scored by the judge too (as the eval runner does). With MEND_BACKEND=sim the
+tasks are scored by the judge too (as the eval runner does). With AGENTSDOC_BACKEND=sim the
 numbers describe the sim test double, not a real model, and are labelled as such.
 """
 from __future__ import annotations
@@ -17,9 +17,9 @@ from collections import defaultdict
 from sqlalchemy import select
 
 from examples.fixit.measure import pinned_version
-from mend import db
-from mend.config import settings
-from mend.db import schema
+from agentsdoc import db
+from agentsdoc.config import settings
+from agentsdoc.db import schema
 
 
 def measure(alias: str, sets: list[str] | None = ("golden",), repeats: int = 1, workers: int = 4,
@@ -27,7 +27,7 @@ def measure(alias: str, sets: list[str] | None = ("golden",), repeats: int = 1, 
             config_overrides: dict[str, str] | None = None) -> dict:
     from examples.helpdesk.agent import run_task
     from examples.helpdesk.tasks import load_tasks
-    from mend import versioning
+    from agentsdoc import versioning
     tasks = tasks if tasks is not None else load_tasks(sets=list(sets) if sets else None)
     version = pinned_version(alias, agent="helpdesk")
     if config_overrides:
@@ -47,7 +47,7 @@ def measure(alias: str, sets: list[str] | None = ("golden",), repeats: int = 1, 
         r = rows[rid]
         ok = r["status"] == "success"
         if ok and use_judge and t.get("rubric"):
-            from mend.evals.judge import judge
+            from agentsdoc.evals.judge import judge
             jr = judge(r["output"] or "", t["rubric"], t, seed=f"judge:{rid}")
             checks["judge"][0] += jr.passed
             checks["judge"][1] += 1

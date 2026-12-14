@@ -19,7 +19,7 @@ and one more network dependency in the loop.
 
 ## Consequences
 
-* Detection is a pure function of rows (`mend/detector/signals.py`), tested and replayable, on SQLite and Postgres.
+* Detection is a pure function of rows (`agentsdoc/detector/signals.py`), tested and replayable, on SQLite and Postgres.
 * The data is written twice (span and row); the gateway does it in one transaction per call
   (`docs/results/loadtest.md`).
 * Tempo can be swapped for another OTLP backend (for example Langfuse on a bigger machine) without touching the loop.

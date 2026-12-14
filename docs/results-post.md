@@ -8,17 +8,17 @@
 
 ## The question
 
-Can an LLM agent fix its own failures without cheating, and can you prove it? I built Mend to find out: a
+Can an LLM agent fix its own failures without cheating, and can you prove it? I built Agent's Doc to find out: a
 self-hosted tool that traces an agent, turns its failures into tests, asks an investigator agent for fixes, makes
 every fix pass a gate it cannot edit, and rolls fixes out gradually with automatic rollback. It ran on three demo
 agents: Fixit (fixes bugs in small Python repos), Helpdesk (answers support questions, with a refund tool and
 documents that contain planted prompt injections) and Ledger (an OpenAI Agents SDK agent I did not design around
-Mend).
+Agent's Doc).
 
 ## What the month looked like
 
-**TO WRITE** from real data: nights of traffic, faults injected (`mend chaos list --all`), catch rate and time to
-catch (`mend chaos report`), incidents, cases confirmed, proposals, gate verdicts, approvals, releases, rollbacks.
+**TO WRITE** from real data: nights of traffic, faults injected (`agentsdoc chaos list --all`), catch rate and time to
+catch (`agentsdoc chaos report`), incidents, cases confirmed, proposals, gate verdicts, approvals, releases, rollbacks.
 Weekly chart of failure rate and cost per task, labelled as synthetic traffic.
 
 ## What worked (so far, in the sim)
@@ -56,7 +56,7 @@ Weekly chart of failure rate and cost per task, labelled as synthetic traffic.
 ## Numbers that went the wrong way
 
 **TO WRITE** from real data. Candidates: cost that rose while failures fell; holdout score falling while
-regression rises (`mend guard holdout-trend`); faults the detector missed; rollbacks that should not have
+regression rises (`agentsdoc guard holdout-trend`); faults the detector missed; rollbacks that should not have
 happened.
 
 ## What I would do with a team and a budget

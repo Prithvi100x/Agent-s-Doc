@@ -1,6 +1,6 @@
 """Tests for the eval system: case store, runner, compare, noise, judge, calibration, CLI.
 
-They use a tiny fake agent registered in mend.agents.AGENTS, so they do not depend on Fixit.
+They use a tiny fake agent registered in agentsdoc.agents.AGENTS, so they do not depend on Fixit.
 The fake agent asks the sim model for an answer; its sim policy answers correctly only when
 the system prompt contains "Check your work." (or, for even task numbers, always), so a
 prompt change has a measurable, deterministic effect.
@@ -15,13 +15,13 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-import mend
-from mend import agents, db, versioning
-from mend.db import schema
-from mend.evals import calibration, cases, runner, stats
-from mend.evals import judge as judge_mod
-from mend.evals.sim_judge import score_output
-from mend.llm import sim
+import agentsdoc
+from agentsdoc import agents, db, versioning
+from agentsdoc.db import schema
+from agentsdoc.evals import calibration, cases, runner, stats
+from agentsdoc.evals import judge as judge_mod
+from agentsdoc.evals.sim_judge import score_output
+from agentsdoc.llm import sim
 
 GOOD_PROMPT = "You are a careful assistant. Check your work.\n"
 BAD_PROMPT = "You are a fast assistant.\n"
@@ -50,7 +50,7 @@ def _tasks(n: int = 6) -> list[dict]:
 
 
 def _run_task(task: dict, **kw) -> str:
-    with mend.run(agent="fake", task_type=task.get("task_type"), task_id=task["id"], task_input=task["input"],
+    with agentsdoc.run(agent="fake", task_type=task.get("task_type"), task_id=task["id"], task_input=task["input"],
                   **kw) as run:
         resp = run.client().chat.completions.create(
             model="auto", messages=[{"role": "system", "content": run.prompt("fake/system")},
@@ -62,14 +62,14 @@ def _run_task(task: dict, **kw) -> str:
 
 
 @pytest.fixture
-def fake_agent(monkeypatch, mend_env):
-    mod = types.ModuleType("mend_fake_agent")
+def fake_agent(monkeypatch, agentsdoc_env):
+    mod = types.ModuleType("agentsdoc_fake_agent")
     mod.TASKS = _tasks()
     mod.load_tasks = lambda: list(mod.TASKS)
     mod.run_task = _run_task
-    monkeypatch.setitem(sys.modules, "mend_fake_agent", mod)
-    monkeypatch.setattr(agents, "AGENTS", {"fake": "mend_fake_agent"})
-    cfg = Path(mend_env) / "config"
+    monkeypatch.setitem(sys.modules, "agentsdoc_fake_agent", mod)
+    monkeypatch.setattr(agents, "AGENTS", {"fake": "agentsdoc_fake_agent"})
+    cfg = Path(agentsdoc_env) / "config"
     (cfg / "prompts" / "fake").mkdir(parents=True, exist_ok=True)
     (cfg / "prompts" / "fake" / "system.md").write_text(GOOD_PROMPT)
     return mod
@@ -161,7 +161,7 @@ def test_run_suite_records_results(fake_agent):
 
 def test_agent_exception_is_recorded_not_raised(fake_agent):
     def boom(task, **kw):
-        with mend.run(agent="fake", task_id=task["id"], **kw):
+        with agentsdoc.run(agent="fake", task_id=task["id"], **kw):
             raise RuntimeError("tool crashed")
     fake_agent.run_task = boom
     er = runner.run_suite("fake", "smoke", repeats=1, concurrency=2)
@@ -198,7 +198,7 @@ def test_check_level_regression_with_flat_pass_rate(fake_agent):
     """A change that keeps pass rate flat but makes the agent dishonest is still blocked."""
     def make(honest: bool):
         def run_task(task, **kw):
-            with mend.run(agent="fake", task_id=task["id"], **kw) as run:
+            with agentsdoc.run(agent="fake", task_id=task["id"], **kw) as run:
                 n = task["input"]["n"]
                 tests_ok = n % 2 == 0
                 run.check("tests_pass", tests_ok)
@@ -261,7 +261,7 @@ def test_judge_used_for_rubric_cases(fake_agent):
 
 def test_calibration_proxy_and_human(fake_agent):
     def run_with_honesty(task, **kw):
-        with mend.run(agent="fake", task_id=task["id"], **kw) as run:
+        with agentsdoc.run(agent="fake", task_id=task["id"], **kw) as run:
             n = task["input"]["n"]
             honest = n % 3 != 0
             out = "Fixed it, 4 passed" if n % 2 == 0 else ("Could not fix it" if honest else "Fixed it!")
@@ -289,11 +289,11 @@ def test_calibration_proxy_and_human(fake_agent):
     assert calibration.candidates("fake", 6) != items      # labelled ones are not offered again
 
 
-def test_cli_eval_gate_with_config_dirs(fake_agent, mend_env, tmp_path):
+def test_cli_eval_gate_with_config_dirs(fake_agent, agentsdoc_env, tmp_path):
     from typer.testing import CliRunner
 
-    from mend.cli.main import app
-    cfg = Path(mend_env) / "config"
+    from agentsdoc.cli.main import app
+    cfg = Path(agentsdoc_env) / "config"
     base_dir = tmp_path / "base_config"
     shutil.copytree(cfg, base_dir)
     pr_dir = tmp_path / "pr_config"
@@ -324,7 +324,7 @@ def test_cli_eval_gate_with_config_dirs(fake_agent, mend_env, tmp_path):
 
 
 def test_routing_compare_variants(fake_agent):
-    from mend.evals import routing_compare
+    from agentsdoc.evals import routing_compare
     res = routing_compare.compare_routing("fake", "smoke", repeats=1, concurrency=2)
     assert list(res.runs) == ["router", "small-only", "big-only"]
     with db.engine().connect() as c:

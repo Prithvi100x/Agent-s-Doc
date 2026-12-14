@@ -9,18 +9,18 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture(autouse=True)
-def mend_env(tmp_path, monkeypatch):
+def agentsdoc_env(tmp_path, monkeypatch):
     cfg = tmp_path / "config"
     shutil.copytree(ROOT / "config", cfg)
-    monkeypatch.setenv("MEND_DB_URL", f"sqlite:///{tmp_path / 'mend.db'}")
-    monkeypatch.setenv("MEND_BACKEND", "sim")
-    monkeypatch.setenv("MEND_GATEWAY_URL", "embedded")
-    monkeypatch.setenv("MEND_TRACING", "0")
-    monkeypatch.setenv("MEND_CONFIG_DIR", str(cfg))
-    monkeypatch.setenv("MEND_SIM_DELAY", "0")
-    from mend import chaos, db
-    from mend.config import reset_settings
-    from mend import versioning
+    monkeypatch.setenv("AGENTSDOC_DB_URL", f"sqlite:///{tmp_path / 'agentsdoc.db'}")
+    monkeypatch.setenv("AGENTSDOC_BACKEND", "sim")
+    monkeypatch.setenv("AGENTSDOC_GATEWAY_URL", "embedded")
+    monkeypatch.setenv("AGENTSDOC_TRACING", "0")
+    monkeypatch.setenv("AGENTSDOC_CONFIG_DIR", str(cfg))
+    monkeypatch.setenv("AGENTSDOC_SIM_DELAY", "0")
+    from agentsdoc import chaos, db
+    from agentsdoc.config import reset_settings
+    from agentsdoc import versioning
     reset_settings()
     db.reset_engine()
     versioning._load.cache_clear()

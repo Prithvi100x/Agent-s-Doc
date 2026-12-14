@@ -1,16 +1,16 @@
-import mend
-from mend import db
-from mend.db import schema
+import agentsdoc
+from agentsdoc import db
+from agentsdoc.db import schema
 from sqlalchemy import select
 
 
-@mend.tool
+@agentsdoc.tool
 def add(a: int, b: int) -> int:
     return a + b
 
 
 def test_run_records_llm_and_tool_calls():
-    with mend.run(agent="demo", task_type="t") as r:
+    with agentsdoc.run(agent="demo", task_type="t") as r:
         client = r.client()
         resp = client.chat.completions.create(model="auto", messages=[{"role": "user", "content": "hi"}])
         assert resp.choices[0].message.content
@@ -27,11 +27,11 @@ def test_run_records_llm_and_tool_calls():
 
 
 def test_failed_check_and_error():
-    with mend.run(agent="demo") as r:
+    with agentsdoc.run(agent="demo") as r:
         r.check("ok", False, "nope")
     import pytest
     with pytest.raises(ValueError):
-        with mend.run(agent="demo") as r2:
+        with agentsdoc.run(agent="demo") as r2:
             raise ValueError("boom")
     with db.engine().connect() as c:
         s = dict(c.execute(select(schema.runs.c.id, schema.runs.c.status)).all())
@@ -39,14 +39,14 @@ def test_failed_check_and_error():
 
 
 def test_chaos_truncates_tool_output():
-    from mend import chaos
+    from agentsdoc import chaos
 
-    @mend.tool
+    @agentsdoc.tool
     def read() -> str:
         return "x" * 100
 
     chaos.start("truncate_output", "demo:read", params={"keep_chars": 10})
-    with mend.run(agent="demo") as r:
+    with agentsdoc.run(agent="demo") as r:
         assert len(read()) == 10
-    with mend.run(agent="other") as r:
+    with agentsdoc.run(agent="other") as r:
         assert len(read()) == 100

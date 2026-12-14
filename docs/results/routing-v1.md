@@ -3,7 +3,7 @@
 > **Sim model results** (deterministic test double, not a real LLM). The sim "small" and "big" tiers have fixed
 > skill levels, so these numbers show the method and the plumbing, not real model quality. Rerun on real models
 > on the Mac (Ollama small/big, list-price cost table in `config/models.yaml`):
-> `mend eval-routing --agent fixit --set golden --repeats 3` (or one variant at a time with `mend eval ...`).
+> `agentsdoc eval-routing --agent fixit --set golden --repeats 3` (or one variant at a time with `agentsdoc eval ...`).
 
 ## Result
 
@@ -45,7 +45,7 @@ hint header), never task ids or task content:
 | rule | when | model | why |
 |---|---|---|---|
 | long-context | prompt >= 6000 tokens | big | unchanged from v0 |
-| hard-hint | caller sends `X-Mend-Hint: hard` | big | unchanged from v0 |
+| hard-hint | caller sends `X-Agentsdoc-Hint: hard` | big | unchanged from v0 |
 | **bugfix-diagnosis** | task_type bugfix, turns 0-2 | big | the first three calls (read the failing test, choose the file and root cause) decide most of the outcome and have short prompts, so the big model is cheap there |
 | **bugfix-stuck-escalation** | task_type bugfix, turn >= 6 | big | a run that fixes and verifies on the first attempt needs 5-6 calls; past that it is stuck, so the rest goes to big |
 | stuck-escalation | turn >= 12 | big | unchanged from v0 |
@@ -71,13 +71,13 @@ as a routing feature.
 Reruns of identical rules move the numbers: "big for turn <= 2" alone scored 95.3% in the search above and
 92.7% ($0.00162) when rerun as the full routing.yaml, and the chosen rules scored 96.0% in the search and 95.3%
 in the final table. In the sim this comes from pytest timing text (e.g. "in 0.03s") feeding its seeded RNG;
-the smoke-set noise measured with `mend eval-noise` is 3.3 pp. Treat differences under ~3 pp as noise.
+the smoke-set noise measured with `agentsdoc eval-noise` is 3.3 pp. Treat differences under ~3 pp as noise.
 
 ## Caveats
 
 * This tuning is fitted to the sim's behaviour: the sim makes its root-cause choice around turn 2, so "big for the
   first three calls" works very well there. Real models may decide later or need the big model for the edit itself;
-  rerun `mend eval-routing` on the Mac before trusting the rule, and move to router v2 (a classifier trained on
+  rerun `agentsdoc eval-routing` on the Mac before trusting the rule, and move to router v2 (a classifier trained on
   eval results) when there is enough real data.
 * The rules were tuned on the golden set and reported on the same set; there is no separate routing holdout yet.
   The pass-rate differences between router v1 and big-only are inside the confidence intervals.

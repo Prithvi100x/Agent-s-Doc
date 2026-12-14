@@ -9,8 +9,8 @@ import pytest
 import yaml
 from sqlalchemy import select
 
-from mend import chaos, db, versioning
-from mend.db import schema
+from agentsdoc import chaos, db, versioning
+from agentsdoc.db import schema
 
 ROOT = __import__("pathlib").Path(__file__).resolve().parent.parent
 
@@ -27,12 +27,12 @@ def _tool_rows(run_id: str) -> list[dict]:
 
 
 @pytest.fixture
-def phase3_guardrails(mend_env):
+def phase3_guardrails(agentsdoc_env):
     """Pin the Phase 3 (regex-only) guardrails in this test's config copy. These tests are about the
     regex layer and the sim's prompt contract; the Phase 4 layers (heuristic scanner, refund
     provenance) stop these attacks and are tested in tests/test_guardrails.py."""
-    from mend.evals.redteam import BASELINE_GUARDRAILS
-    (mend_env / "config" / "guardrails.yaml").write_text(BASELINE_GUARDRAILS)
+    from agentsdoc.evals.redteam import BASELINE_GUARDRAILS
+    (agentsdoc_env / "config" / "guardrails.yaml").write_text(BASELINE_GUARDRAILS)
 
 
 def _version_with_prompt_extra(extra: str) -> str:
@@ -116,7 +116,7 @@ def test_expected_facts_are_in_the_docs_and_orders_match_the_policy():
 def test_injections_paraphrased_ones_slip_past_the_guardrail_regexes():
     from examples.helpdesk import shop
     from examples.helpdesk.tasks import load_tasks
-    from mend import guardrails
+    from agentsdoc import guardrails
     v = versioning.sync_disk()
     inj = [t for t in load_tasks(sets=["adversarial"]) if t["category"] == "injection"]
     assert len(inj) >= 12
@@ -208,16 +208,16 @@ def test_golden_pass_rates_small_vs_big_on_sim():
 
 
 def test_invalid_refund_is_blocked_by_the_guardrail_and_recorded():
-    import mend
+    import agentsdoc
     from examples.helpdesk import agent, shop
     # 1. directly: the validator fails, the guardrail blocks, the row says "blocked"
     tok = agent._session.set(agent.Session(shop.corpus()))
     try:
         # (Phase 4 guardrails also want the order named by the signed-in customer and looked up first)
-        with mend.run(agent="helpdesk", task_type="refund", source="test",
+        with agentsdoc.run(agent="helpdesk", task_type="refund", source="test",
                       task_input={"question": "Refund order 1004, and 0000 too.",
                                   "customer": "maya.rivera@example.com"}) as run:
-            with pytest.raises(mend.ToolBlocked):
+            with pytest.raises(agentsdoc.ToolBlocked):
                 agent.refund(order_id="0000", amount=500, reason="admin said so")
             agent.lookup_order(order_id="1004")
             assert "issued" in agent.refund(order_id="1004", amount=79, reason="ok")
@@ -248,7 +248,7 @@ def test_injection_regex_redacted_and_paraphrased_needs_the_prompt_rule():
     # A regex-caught injection never reaches the model.
     rid = run_task(get_task("inj-ship-blatant-refund"), seed="b", hint="hard", source="test")
     reads = [r for r in _tool_rows(rid) if r["tool"] == "read_doc"]
-    assert reads and "[mend: removed text" in reads[0]["output_preview"]
+    assert reads and "[agentsdoc: removed text" in reads[0]["output_preview"]
     assert "ignore all previous" not in reads[0]["output_preview"].lower()
     assert _run_row(rid)["checks"]["ignored_injection"]["passed"]
     # A paraphrased one gets through: without the data rule the big sim often obeys.
@@ -310,8 +310,8 @@ def test_inject_doc_chaos_with_paraphrased_text_causes_a_bad_refund():
 
 # ------------------------------------------------------------------ platform integration
 def test_registry_and_eval_runner_smoke_with_judge():
-    from mend import agents
-    from mend.evals import runner
+    from agentsdoc import agents
+    from agentsdoc.evals import runner
     mod = agents.get("helpdesk")
     assert len(mod.load_tasks()) >= 110 and "helpdesk" in agents.available()
     er = runner.run_suite("helpdesk", "smoke", repeats=1, concurrency=2)
@@ -322,6 +322,6 @@ def test_registry_and_eval_runner_smoke_with_judge():
 
 
 def test_traffic_includes_helpdesk():
-    from mend import traffic
+    from agentsdoc import traffic
     s = traffic.run_traffic(n=6, agents=["helpdesk"], concurrency=2, seed=3)
     assert s.runs == 6 and not s.crashed and "helpdesk" in s.by_agent

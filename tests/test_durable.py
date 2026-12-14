@@ -1,4 +1,4 @@
-"""Durable runs (mend.durable + examples/fixit/durable.py), including the Phase 3 gate item:
+"""Durable runs (agentsdoc.durable + examples/fixit/durable.py), including the Phase 3 gate item:
 killing an agent mid-task and restarting it resumes from the last finished step.
 
 All model numbers here come from the sim model (a deterministic test double), not a real LLM.
@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-from mend import db, durable
-from mend.db import schema
+from agentsdoc import db, durable
+from agentsdoc.db import schema
 
 ROOT = Path(__file__).resolve().parent.parent
 TASK = "fixit/bank-002"
@@ -25,10 +25,10 @@ SEED = "7"
 
 
 @pytest.fixture(autouse=True)
-def durable_env(mend_env, monkeypatch):
-    monkeypatch.setenv("MEND_DURABLE_DIR", str(mend_env / "durable-state"))
-    monkeypatch.delenv("MEND_DURABLE", raising=False)
-    monkeypatch.delenv("MEND_DURABLE_DB_URL", raising=False)
+def durable_env(agentsdoc_env, monkeypatch):
+    monkeypatch.setenv("AGENTSDOC_DURABLE_DIR", str(agentsdoc_env / "durable-state"))
+    monkeypatch.delenv("AGENTSDOC_DURABLE", raising=False)
+    monkeypatch.delenv("AGENTSDOC_DURABLE_DB_URL", raising=False)
     durable.enable(None)  # back to the env default
     yield
     durable.shutdown()
@@ -40,12 +40,12 @@ def durable_env(mend_env, monkeypatch):
 def test_enabled_is_opt_in(monkeypatch):
     durable._explicit = None
     assert not durable.enabled()
-    monkeypatch.setenv("MEND_DURABLE", "1")
+    monkeypatch.setenv("AGENTSDOC_DURABLE", "1")
     assert durable.enabled()
     durable.enable(False)
     assert not durable.enabled()
     durable.enable()
-    monkeypatch.setenv("MEND_DURABLE", "0")
+    monkeypatch.setenv("AGENTSDOC_DURABLE", "0")
     assert durable.enabled()
 
 
@@ -60,19 +60,19 @@ def test_call_and_run_are_plain_outside_a_workflow():
         assert c.execute(select(func.count()).select_from(schema.durable_runs)).scalar() == 0
 
 
-def test_system_db_url_follows_mend_db(mend_env, monkeypatch):
-    assert durable.system_db_url() == f"sqlite:///{mend_env / 'mend.db'}.dbos.sqlite"
-    monkeypatch.setenv("MEND_DURABLE_DB_URL", "postgresql://u:p@h/x")
+def test_system_db_url_follows_agentsdoc_db(agentsdoc_env, monkeypatch):
+    assert durable.system_db_url() == f"sqlite:///{agentsdoc_env / 'agentsdoc.db'}.dbos.sqlite"
+    monkeypatch.setenv("AGENTSDOC_DURABLE_DB_URL", "postgresql://u:p@h/x")
     assert durable.system_db_url() == "postgresql://u:p@h/x"
-    monkeypatch.delenv("MEND_DURABLE_DB_URL")
-    from mend.config import reset_settings
-    monkeypatch.setenv("MEND_DB_URL", "postgresql+psycopg://mend:mend@localhost:5432/mend")
+    monkeypatch.delenv("AGENTSDOC_DURABLE_DB_URL")
+    from agentsdoc.config import reset_settings
+    monkeypatch.setenv("AGENTSDOC_DB_URL", "postgresql+psycopg://agentsdoc:agentsdoc@localhost:5432/agentsdoc")
     reset_settings()
-    assert durable.system_db_url() == "postgresql+psycopg://mend:mend@localhost:5432/mend"
+    assert durable.system_db_url() == "postgresql+psycopg://agentsdoc:agentsdoc@localhost:5432/agentsdoc"
 
 
 def test_resume_flag_continues_the_same_runs_row():
-    from mend.sdk import core
+    from agentsdoc.sdk import core
     with pytest.raises(RuntimeError), core.run("fixit", task_id="t", run_id="r1") as r:
         r.step()
         raise RuntimeError("crash")
@@ -108,14 +108,14 @@ def test_fixit_durable_in_process_and_idempotent():
     rows = durable.list_workflows()
     assert rows[0]["workflow_id"] == "wf-inproc" and rows[0]["status"] == "SUCCESS"
     names = [s["function_name"] for s in durable.steps("wf-inproc")]
-    assert names[:3] == ["mend.run.begin", "fixit.workspace", "model"]
+    assert names[:3] == ["agentsdoc.run.begin", "fixit.workspace", "model"]
     assert names[-2:] == ["fixit.verify", "fixit.cleanup"]
 
 
 # --------------------------------------------------------------------------- crash and resume
-def _env(mend_env: Path, sim_delay: str = "0") -> dict[str, str]:
+def _env(agentsdoc_env: Path, sim_delay: str = "0") -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST")}
-    env.update({"MEND_SIM_DELAY": sim_delay, "PYTHONPATH": str(ROOT), "MEND_DURABLE": "1"})
+    env.update({"AGENTSDOC_SIM_DELAY": sim_delay, "PYTHONPATH": str(ROOT), "AGENTSDOC_DURABLE": "1"})
     return env
 
 
@@ -132,14 +132,14 @@ def _ops(sysdb: Path, wf: str) -> list[tuple[int, str]]:
         c.close()
 
 
-def _crash_after_tools(mend_env: Path, wf: str, k: int, *, pause: bool, sim_delay: str) -> list[tuple[int, str]]:
+def _crash_after_tools(agentsdoc_env: Path, wf: str, k: int, *, pause: bool, sim_delay: str) -> list[tuple[int, str]]:
     """Start a durable Fixit run in a subprocess, SIGKILL it once the system DB shows k
     checkpointed tool steps, and return the checkpoints that existed at the moment of death."""
-    sysdb = Path(f"{mend_env / 'mend.db'}.dbos.sqlite")
+    sysdb = Path(f"{agentsdoc_env / 'agentsdoc.db'}.dbos.sqlite")
     cmd = [sys.executable, "-m", "examples.fixit.durable", "run", TASK, "--workflow-id", wf, "--seed", SEED]
     if pause:
         cmd += ["--pause-after-tools", str(k)]
-    p = subprocess.Popen(cmd, cwd=ROOT, env=_env(mend_env, sim_delay), stdout=subprocess.PIPE,
+    p = subprocess.Popen(cmd, cwd=ROOT, env=_env(agentsdoc_env, sim_delay), stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True)
     try:
         deadline = time.time() + 40
@@ -160,7 +160,7 @@ def _crash_after_tools(mend_env: Path, wf: str, k: int, *, pause: bool, sim_dela
     return _ops(sysdb, wf)
 
 
-def _resume_and_check(mend_env: Path, wf: str, before: list[tuple[int, str]], *, exact: bool) -> None:
+def _resume_and_check(agentsdoc_env: Path, wf: str, before: list[tuple[int, str]], *, exact: bool) -> None:
     with db.engine().connect() as c:
         link = c.execute(select(schema.durable_runs).where(schema.durable_runs.c.workflow_id == wf)).mappings().one()
         run_id = link["run_id"]
@@ -171,11 +171,11 @@ def _resume_and_check(mend_env: Path, wf: str, before: list[tuple[int, str]], *,
 
     # Restart: a new process launches DBOS, which recovers the pending workflow.
     out = subprocess.run([sys.executable, "-m", "examples.fixit.durable", "resume", wf], cwd=ROOT,
-                         env=_env(mend_env), capture_output=True, text=True, timeout=60, check=False)
+                         env=_env(agentsdoc_env), capture_output=True, text=True, timeout=60, check=False)
     assert out.returncode == 0, out.stdout + out.stderr
     assert f"run {run_id}" in out.stdout and "status success" in out.stdout and "[sim model]" in out.stdout
 
-    after = _ops(Path(f"{mend_env / 'mend.db'}.dbos.sqlite"), wf)
+    after = _ops(Path(f"{agentsdoc_env / 'agentsdoc.db'}.dbos.sqlite"), wf)
     assert after[:len(before)] == before            # checkpoints were replayed, not rewritten
     with db.engine().connect() as c:
         runs = c.execute(select(schema.runs).where(schema.runs.c.task_id == TASK)).mappings().all()
@@ -219,14 +219,14 @@ def _resume_and_check(mend_env: Path, wf: str, before: list[tuple[int, str]], *,
     assert runs[0]["output"] == ref_run["output"] and runs[0]["steps"] == ref_run["steps"]
 
 
-def test_crash_resume_sqlite_exact_point(mend_env):
+def test_crash_resume_sqlite_exact_point(agentsdoc_env):
     """Pause after 3 tool steps (detected through the DB), kill -9, restart: steps 1..3 are not re-run."""
-    before = _crash_after_tools(mend_env, "wf-crash-exact", 3, pause=True, sim_delay="0")
+    before = _crash_after_tools(agentsdoc_env, "wf-crash-exact", 3, pause=True, sim_delay="0")
     assert sum(1 for _, n in before if n.startswith("tool:")) == 3
-    _resume_and_check(mend_env, "wf-crash-exact", before, exact=True)
+    _resume_and_check(agentsdoc_env, "wf-crash-exact", before, exact=True)
 
 
-def test_crash_resume_sqlite_while_running(mend_env):
+def test_crash_resume_sqlite_while_running(agentsdoc_env):
     """No pause: kill -9 while the agent is mid-flight (slowed sim model), then restart."""
-    before = _crash_after_tools(mend_env, "wf-crash-live", 2, pause=False, sim_delay="0.25")
-    _resume_and_check(mend_env, "wf-crash-live", before, exact=False)
+    before = _crash_after_tools(agentsdoc_env, "wf-crash-live", 2, pause=False, sim_delay="0.25")
+    _resume_and_check(agentsdoc_env, "wf-crash-live", before, exact=False)

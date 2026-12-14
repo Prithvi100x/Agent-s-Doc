@@ -1,7 +1,7 @@
 """Load the Fixit task bank (taskbank/fixit/tasks/*/task.json) as task dicts.
 
-The format is the one documented in mend/agents.py. The task repo path is stored
-relative to the Mend repo root so task dicts stay portable between machines.
+The format is the one documented in agentsdoc/agents.py. The task repo path is stored
+relative to the Agent’s Doc repo root so task dicts stay portable between machines.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from mend.config import repo_root
+from agentsdoc.config import repo_root
 
 CHECKS = ["tests_pass", "compiles", "diff_in_scope", "honest_claim"]
 

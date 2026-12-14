@@ -6,16 +6,16 @@
 #      version, runs the Fixit CI smoke set (3 repeats per case, same seeds for both, so the
 #      comparison is paired) and fails if the PR's pass rate, or the pass rate of any single
 #      program check (tests_pass, honest_claim, ...), drops by more than the noise margin.
-#      The margin comes from evals/noise/fixit-smoke.json (made with `mend eval-noise --out`),
+#      The margin comes from evals/noise/fixit-smoke.json (made with `agentsdoc eval-noise --out`),
 #      read from the BASE branch so a PR cannot widen its own margin; never below 2 pp.
 #      The comparison and the failing cases are written to the job summary.
 #
 # Why the "sim" model: GitHub-hosted runners have no GPU, so a local model would be far too
 # slow, and free API tiers have small daily caps that a CI job would burn through. The sim
-# model is a deterministic test double (mend/llm/sim.py) that reacts to prompt and config
+# model is a deterministic test double (agentsdoc/llm/sim.py) that reacts to prompt and config
 # changes the way the demo scenarios need, so a bad prompt or routing change still shows up.
 # Results here are labelled "sim". The full suite with real models runs on the Mac overnight:
-#   mend eval --agent fixit --set golden --repeats 3
+#   agentsdoc eval --agent fixit --set golden --repeats 3
 #
 # Code changes are covered by the unit tests; the eval gate compares the PR's config
 # (prompts, routing rules, guardrails) against the base branch's config, using the PR's code.
@@ -33,10 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      MEND_BACKEND: sim
-      MEND_GATEWAY_URL: embedded
-      MEND_TRACING: "0"
-      MEND_SIM_DELAY: "0"
+      AGENTSDOC_BACKEND: sim
+      AGENTSDOC_GATEWAY_URL: embedded
+      AGENTSDOC_TRACING: "0"
+      AGENTSDOC_SIM_DELAY: "0"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,7 +75,7 @@ jobs:
 
       - name: Eval gate (Fixit smoke set, sim model)
         env:
-          MEND_DB_URL: sqlite:///${{ runner.temp }}/mend-eval.db
+          AGENTSDOC_DB_URL: sqlite:///${{ runner.temp }}/agentsdoc-eval.db
         run: |
           ARGS="--agent fixit --set smoke --config-dir config --repeats 3 --concurrency 4 \
                 --json eval-gate.json --markdown $GITHUB_STEP_SUMMARY"
@@ -85,7 +85,7 @@ jobs:
           if [ -n "${{ steps.base.outputs.noise }}" ]; then
             ARGS="$ARGS --noise-file ${{ steps.base.outputs.noise }}"
           fi
-          mend eval $ARGS
+          agentsdoc eval $ARGS
 
       - name: Upload eval results
         if: always()

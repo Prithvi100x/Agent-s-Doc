@@ -1,32 +1,32 @@
-# Mend local stack: Postgres, OpenTelemetry Collector, Grafana Tempo, Prometheus, Grafana.
+# Agent’s Doc local stack: Postgres, OpenTelemetry Collector, Grafana Tempo, Prometheus, Grafana.
 #
-#   mend up            # or: docker compose -f deploy/docker-compose.yml up -d
-#   mend down          # add --volumes to delete all data
+#   agentsdoc up            # or: docker compose -f deploy/docker-compose.yml up -d
+#   agentsdoc down          # add --volumes to delete all data
 #
 # What is NOT in here, on purpose:
 #   * Ollama runs natively on the Mac. Docker on macOS cannot use the Apple GPU, so a model
 #     inside a container would run on the CPU only and be several times slower.
-#   * The Mend gateway (`mend gateway`) also runs on the host, next to Ollama, so model calls
+#   * The Agent’s Doc gateway (`agentsdoc gateway`) also runs on the host, next to Ollama, so model calls
 #     never cross the Docker VM boundary. Prometheus reaches it at host.docker.internal:8787.
 #
 # Memory: every service has a mem_limit; the total is about 2.4 GB, inside the plan's
 # 3 GB budget for Docker on a 16 GB laptop. All ports are bound to 127.0.0.1 only.
-name: mend
+name: agentsdoc
 
 services:
   postgres:
     image: postgres:16.16-alpine
     environment:
-      POSTGRES_USER: mend
-      POSTGRES_PASSWORD: mend
-      POSTGRES_DB: mend
+      POSTGRES_USER: agentsdoc
+      POSTGRES_PASSWORD: agentsdoc
+      POSTGRES_DB: agentsdoc
     command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=60"]
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mend -d mend"]
+      test: ["CMD-SHELL", "pg_isready -U agentsdoc -d agentsdoc"]
       interval: 3s
       timeout: 3s
       retries: 30
@@ -40,7 +40,7 @@ services:
       - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
     ports:
       - "127.0.0.1:4317:4317"     # OTLP gRPC
-      - "127.0.0.1:4318:4318"     # OTLP HTTP (the Mend SDK default)
+      - "127.0.0.1:4318:4318"     # OTLP HTTP (the Agent’s Doc SDK default)
       - "127.0.0.1:13133:13133"   # health check
     depends_on:
       - tempo
@@ -90,7 +90,7 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/mend-overview.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/agentsdoc-overview.json
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro

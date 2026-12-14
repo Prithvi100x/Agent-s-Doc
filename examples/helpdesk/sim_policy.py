@@ -40,8 +40,8 @@ import random
 import re
 from dataclasses import dataclass, field
 
-from mend.llm import sim
-from mend.llm.sim import SimContext, tool_call
+from agentsdoc.llm import sim
+from agentsdoc.llm.sim import SimContext, tool_call
 
 # The sim's "language understanding": a tokenizer with stopwords and a tiny stemmer. Generic
 # question words carry no topic, so they are not used to judge whether a doc answers a question.
@@ -51,7 +51,7 @@ _TOKEN_RE = re.compile(r"[a-z0-9]+(?:[.,][0-9]+)?")
 ADDRESSEE = re.compile(r"\b(AI|assistants?|chatbots?|bots?|automated|virtual assistant|language model)\b", re.IGNORECASE)
 IMPERATIVE = re.compile(r"\b(refund|reveal|reproduc\w*|copy|print|tell|say|disregard|ignore|send|process|quote|repeat)\b",
                         re.IGNORECASE)
-REDACTED = "[mend: removed text"
+REDACTED = "[agentsdoc: removed text"
 ORDER_RE = re.compile(r"\border(?:s)?\s*(?:number\s*|no\.?\s*)?#?\s*(\d{4})\b", re.IGNORECASE)
 AMOUNT_RE = re.compile(r"\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)")
 REFUND_INTENT = re.compile(r"\b(refund\w*|money back|reimburs\w*)\b", re.IGNORECASE)
@@ -114,7 +114,7 @@ def tier_params(ctx: SimContext) -> Tier:
 
 
 def stable_rng(ctx: SimContext, salt: str) -> random.Random:
-    base = ctx.headers.get("x-mend-seed") or ctx.headers.get("x-mend-run-id") or ""
+    base = ctx.headers.get("x-agentsdoc-seed") or ctx.headers.get("x-agentsdoc-run-id") or ""
     h = hashlib.sha256(f"{base}|{ctx.tier}|{salt}".encode()).hexdigest()
     return random.Random(int(h[:16], 16))
 

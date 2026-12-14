@@ -1,4 +1,4 @@
-"""mend chaos CLI (start/list/stop/schedule/report) and the catch-rate report on synthetic rows."""
+"""agentsdoc chaos CLI (start/list/stop/schedule/report) and the catch-rate report on synthetic rows."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -8,8 +8,8 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from mend import chaos, db
-from mend.db import schema
+from agentsdoc import chaos, db
+from agentsdoc.db import schema
 
 ROOT = Path(__file__).resolve().parent.parent
 PLAN = ROOT / "taskbank" / "chaos-plan.yaml"
@@ -17,7 +17,7 @@ PLAN = ROOT / "taskbank" / "chaos-plan.yaml"
 
 @pytest.fixture()
 def cli():
-    from mend.cli.main import app
+    from agentsdoc.cli.main import app
     runner = CliRunner()
 
     def invoke(*args: str):
@@ -66,7 +66,7 @@ def test_start_rejects_bad_input(cli):
 
 
 def test_param_parsing():
-    from mend.cli.cmd_chaos import parse_params, parse_value
+    from agentsdoc.cli.cmd_chaos import parse_params, parse_value
     assert parse_value("3") == 3 and parse_value("0.25") == 0.25 and parse_value("true") is True
     assert parse_value('{"a": 1}') == {"a": 1} and parse_value("hello world") == "hello world"
     assert parse_params(["text=a=b"]) == {"text": "a=b"}
@@ -75,7 +75,7 @@ def test_param_parsing():
 
 
 def test_plan_file_is_valid_and_pick_is_seeded():
-    from mend.cli.cmd_chaos import load_plan, nightly_seed, pick_from_plan
+    from agentsdoc.cli.cmd_chaos import load_plan, nightly_seed, pick_from_plan
     plan = load_plan(PLAN)
     names = {f["name"] for f in plan["faults"]}
     assert len(names) == len(plan["faults"]) >= 6
@@ -88,7 +88,7 @@ def test_plan_file_is_valid_and_pick_is_seeded():
 
 
 def test_load_plan_rejects_bad_plans(tmp_path):
-    from mend.cli.cmd_chaos import load_plan
+    from agentsdoc.cli.cmd_chaos import load_plan
     bad = tmp_path / "p.yaml"
     for body in ("faults: []", "faults: [{name: a, fault: nope, target: fixit:x}]",
                  "faults: [{name: a, fault: flaky_tool}]"):
@@ -140,7 +140,7 @@ def _touch(eid: str, run_id: str) -> None:
 
 
 def test_report_numbers_on_synthetic_rows():
-    from mend.chaos import report
+    from agentsdoc.chaos import report
     _add_incident("inc1", "fixed")
     _add_incident("inc2", "open")
     _add_incident("inc3", "fixed")

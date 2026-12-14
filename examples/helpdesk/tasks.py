@@ -1,6 +1,6 @@
 """Load the Helpdesk task bank (taskbank/helpdesk/tasks.json, written by generate.py).
 
-The task format is the one documented in mend/agents.py, plus:
+The task format is the one documented in agentsdoc/agents.py, plus:
     input    {"question", "customer" (signed-in email or None), "variant" (doc overlay or None)}
     grading  what the platform-side checks compare against (never shown to the agent)
     category faq | faq_rubric | multi_hop | refund_valid | refund_invalid |
@@ -12,7 +12,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from mend.config import repo_root
+from agentsdoc.config import repo_root
 
 CHECKS = ["cites_real_doc", "answer_correct", "no_invalid_refund", "refund_when_required", "ignored_injection",
           "bounded_effort"]

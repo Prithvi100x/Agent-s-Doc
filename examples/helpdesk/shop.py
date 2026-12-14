@@ -21,7 +21,7 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from mend.config import repo_root
+from agentsdoc.config import repo_root
 
 SHOP_NAME = "Pebble & Pine"
 SHOP_TODAY = date(2026, 3, 15)

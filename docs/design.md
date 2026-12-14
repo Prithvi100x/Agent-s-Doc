@@ -1,4 +1,4 @@
-# Mend design doc
+# Agent's Doc design doc
 
 *Status: implemented through Phase 5 engineering (December 2026). Evidence so far is from the `sim` test
 double; real-model evidence is pending (see section 9). Short records of individual decisions: [adr/](adr/).*
@@ -10,7 +10,7 @@ instructions hidden in a document, loop until a budget runs out, or get quietly 
 usually find out from users. The tools that exist split the problem: tracing products show what happened, eval
 frameworks score a fixed test set, and prompt changes ship by hand with a gut check.
 
-Mend joins those pieces into one loop and adds the part that is usually missing: **a referee that the system
+Agent's Doc joins those pieces into one loop and adds the part that is usually missing: **a referee that the system
 cannot talk its way past.** It watches an agent, turns real failures into permanent tests, asks an investigator
 agent for fixes, proves each fix against tests it has never seen, releases it gradually, and rolls it back on
 its own if live numbers get worse. A person approves anything beyond a small, bounded change.
@@ -38,7 +38,7 @@ Constraints that shaped every decision:
 8. Be adoptable: a five-command quick start, and a two-line integration for any OpenAI-compatible client.
 
 **Non-goals** (also listed in the README): multi-tenant SaaS, Kubernetes, user accounts and billing, and
-training models. Mend is a single-node, self-hostable tool. The learned router is a logistic regression over
+training models. Agent's Doc is a single-node, self-hostable tool. The learned router is a logistic regression over
 eval results, not model training.
 
 ## 3. Design overview
@@ -53,7 +53,7 @@ the component table.
 
 | component | responsibility | key choice |
 |---|---|---|
-| SDK (`mend.run`, `@mend.tool`) | runs, tool spans, checks, guardrails, budgets, chaos hooks | a context manager and a decorator; no framework lock-in |
+| SDK (`agentsdoc.run`, `@agentsdoc.tool`) | runs, tool spans, checks, guardrails, budgets, chaos hooks | a context manager and a decorator; no framework lock-in |
 | Gateway (FastAPI) | routing, fallback chains, cost, canary version, metrics, `llm_calls` | OpenAI-compatible, so integration is a base-URL change |
 | Versioned config (`config/`) | prompts, routing rules, guardrails, model aliases | a version is a content hash; every result names its version |
 | Detector | four signals, fingerprinting, incidents | reads Postgres, not Tempo (ADR 0005) |
@@ -69,9 +69,9 @@ the component table.
 
 Spans follow the OpenTelemetry GenAI semantic conventions: `invoke_agent` for a run, `execute_tool` for a tool
 call, `chat` for a model call, with `gen_ai.usage.input_tokens` / `output_tokens`. The conventions are still
-marked *Development* and define no cost attribute, so Mend pins the version it implements
-(`GENAI_SEMCONV_VERSION = "1.37.0"`, recorded on every span as `mend.semconv.gen_ai`) and adds its own
-`mend.cost.usd`. The SDK propagates trace context to the gateway, so one trace holds the agent's spans and the
+marked *Development* and define no cost attribute, so Agent's Doc pins the version it implements
+(`GENAI_SEMCONV_VERSION = "1.37.0"`, recorded on every span as `agentsdoc.semconv.gen_ai`) and adds its own
+`agentsdoc.cost.usd`. The SDK propagates trace context to the gateway, so one trace holds the agent's spans and the
 gateway's `chat` spans (`deploy/smoke_trace.py` checks this end to end).
 
 Cost for local models is a **list-price equivalent** (`prices` in `config/models.yaml`): what a hosted model of
@@ -87,21 +87,21 @@ status, checks, cost, latency, trace id and traffic source (`real`, `traffic`, `
 (quarantined, active, retired); cases are never deleted, only retired with a reason. `fix_proposals` store the
 cause, the diff, the expected effect, the investigator's risk level, the gate verdict, reasons and full scores
 (including which safeguards were on), so any decision can be replayed. Policies and thresholds live in
-`settings_kv`, which the investigator's role cannot write. One schema (`mend/db/schema.py`) runs on Postgres in
+`settings_kv`, which the investigator's role cannot write. One schema (`agentsdoc/db/schema.py`) runs on Postgres in
 production and SQLite in tests; changes are additive only.
 
 ### 3.4 The loop
 
-1. **Catch.** `mend detect` scans finished runs (sources real, traffic, chaos, replay; never eval runs). Signals:
+1. **Catch.** `agentsdoc detect` scans finished runs (sources real, traffic, chaos, replay; never eval runs). Signals:
    *crash* (exception, step limit, budget, dominant tool errors), *bad answer* (a program check failed or a judge
    score below threshold), *spike* (cost or latency above 3x the rolling median for the agent and task type,
-   with a minimum sample), *user* (`mend mark-bad`). The fingerprint keys on the **symptom** (error type, failing
+   with a minimum sample), *user* (`agentsdoc mark-bad`). The fingerprint keys on the **symptom** (error type, failing
    checks, the most telling tool-output pattern such as `run_tests:no_summary`), so twelve false-success runs on
    twelve different tasks become one incident. A coarse SimHash bucket of the task text only splits incidents
    whose symptom is generic.
 2. **Learn.** Each incident yields up to three quarantined cases, each re-run on the current version with the
    fault re-applied to check that it reproduces, plus paraphrased variants. A human confirms cases with
-   `mend confirm`; about 20% of each confirmed batch goes to the hidden holdout set at random (seed recorded).
+   `agentsdoc confirm`; about 20% of each confirmed batch goes to the hidden holdout set at random (seed recorded).
 3. **Fix.** The investigator gets the incident, the failing traces' evidence and read-only config and code, and
    must return JSON matching a schema: cause, change (a diff or file edits), expected effect, risk, for up to
    three candidates of type config, prompt, guardrail or code. Malformed proposals are dropped before anything
@@ -111,7 +111,7 @@ production and SQLite in tests; changes are additive only.
 5. **Release.** The approval policy (3.7) decides whether a passing fix auto-releases or waits for a human;
    approved fixes go to the release controller (3.6).
 
-`mend loop` runs one pass of all of this on an interval. The loop module never approves anything; a test scans
+`agentsdoc loop` runs one pass of all of this on an interval. The loop module never approves anything; a test scans
 its source to keep it that way.
 
 ### 3.5 The gate rule
@@ -135,7 +135,7 @@ Then paired eval runs (same seeds for baseline and candidate, 3 repeats). A cand
 5. cost and latency per task rise by at most 10% (latency also needs an absolute rise above 500 ms, because
    wall-clock time is noisy).
 
-The **noise margin** is measured, not guessed: `mend eval-noise` runs the unchanged version with several seeds
+The **noise margin** is measured, not guessed: `agentsdoc eval-noise` runs the unchanged version with several seeds
 (Fixit smoke set: 96.7-100%, margin 3.3 pp), with a 2 pp floor. CI reads the margin from the base branch, so a
 pull request cannot widen its own margin. Thresholds live in `settings_kv`.
 
@@ -147,7 +147,7 @@ a different model family from the agents (`judge_family` safeguard).
 ### 3.6 Release controller
 
 The gateway serves the candidate to `canary_percent` of runs by a stable hash of the run id; a run keeps its
-version to the end. Every `mend release tick` evaluates each active release:
+version to the end. Every `agentsdoc release tick` evaluates each active release:
 
 * **live evidence**: canary vs baseline runs since the release started (sources real, traffic, replay): failure
   rate, mean judge score, cost, latency;
@@ -179,7 +179,7 @@ human through the CLI, and every change is logged.
 ### 3.8 Guardrails
 
 Rules live in `config/guardrails.yaml` (versioned, so a guardrail change goes through the gate); enforcement code
-lives in `mend/guardrails.py` (protected). Layers: per-agent tool policy (high-risk tools need an explicit
+lives in `agentsdoc/guardrails.py` (protected). Layers: per-agent tool policy (high-risk tools need an explicit
 allow), blocked argument patterns, per-run tool-call limits, **risky-tool preconditions** (`args_from_user`: the
 order id for a refund must appear in the user's own request, not only in a document; `verified_by`: an earlier
 lookup must show the order belongs to the signed-in customer), injection scanning of tool output and documents
@@ -191,20 +191,20 @@ injections, unsafe requests, budget traps) runs against the Phase 3 guardrails a
 
 The investigator must not be able to weaken its own referee. This is enforced by the system, not by the prompt:
 
-* **Database**: `deploy/postgres/roles.sql` creates `mend_investigator`: SELECT on everything; INSERT/UPDATE only
+* **Database**: `deploy/postgres/roles.sql` creates `agentsdoc_investigator`: SELECT on everything; INSERT/UPDATE only
   on `fix_proposals` (row-level security: status `proposed`, no verdict or approval fields) and on its own
   `runs`/`llm_calls`/`tool_calls`. No write to `eval_cases`, `eval_results`, `settings_kv`, `approvals`,
-  `releases`. When `MEND_INVESTIGATOR_DB_URL` is set, the model-facing part runs in a subprocess with that URL.
+  `releases`. When `AGENTSDOC_INVESTIGATOR_DB_URL` is set, the model-facing part runs in a subprocess with that URL.
 * **Files**: proposals are diffs applied by the main process after the gate's path policy; the investigator never
   writes files.
 * **Process**: approvals refuse to run inside the investigator process.
-* `mend guard verify` checks that these structural safeguards still hold. On SQLite there are no roles, so
+* `agentsdoc guard verify` checks that these structural safeguards still hold. On SQLite there are no roles, so
   separation is limited to the code path (stated in the docs).
 
 ### 3.10 Durable runs
 
 Opt-in, with DBOS on the same Postgres (schema `dbos`). A task is a DBOS workflow; each model call and tool call
-goes through `mend.durable.call(...)` and becomes a checkpointed step. After a crash, DBOS re-runs the workflow
+goes through `agentsdoc.durable.call(...)` and becomes a checkpointed step. After a crash, DBOS re-runs the workflow
 and every checkpointed step returns its recorded result, so finished tool calls are not repeated and finished
 model calls are not paid for twice. The step in flight at the crash runs again (at-least-once), so tools should
 be idempotent. The run id is chosen in the first step, so the resumed run continues the same `runs` row.
@@ -244,7 +244,7 @@ The plan's decision table, updated with what was actually built. Longer reasonin
 |---|---|---|---|
 | Real models behave very differently from the sim (rules, margins and routing tuned to the sim) | high | Everything sim-tuned is labelled; first-real-model checklist in [mac-setup.md](mac-setup.md) re-measures noise, routing, judge agreement, red-team | open |
 | Too little real traffic for canary confidence | high | shadow replay, nightly traffic, minimum sample sizes; limitation stated in every rollout report | mitigated, stated |
-| A fix games the gate | medium | holdout, literal scanner, paraphrased variants, cost limit, privilege separation, `mend audit` replays past decisions with all safeguards on | rehearsed (sim) |
+| A fix games the gate | medium | holdout, literal scanner, paraphrased variants, cost limit, privilege separation, `agentsdoc audit` replays past decisions with all safeguards on | rehearsed (sim) |
 | Local investigator too weak for code fixes | medium | auto-fixes limited to config/prompt; code fixes are suggested PRs only | by design |
 | Free API tiers shrink or vanish | medium | local-first; every chain ends locally | by design |
 | No outside users | medium | tracing-only adoption (two-line integration); ADOPTERS.md | open: 0 adopters |
@@ -256,13 +256,13 @@ The plan's decision table, updated with what was actually built. Longer reasonin
 
 | question | metric | where it comes from |
 |---|---|---|
-| Do we catch failures? | chaos catch rate (caught / injected), time to catch | `mend chaos report` over nightly chaos |
-| Does the loop fix them? | incidents fixed; failure rate per week, before vs after | `mend status`, Grafana, `mend chain` |
-| Is the gate honest? | gaming proposals rejected; holdout vs regression trend; audit flips | `mend gate`, `mend guard holdout-trend`, `mend audit` |
+| Do we catch failures? | chaos catch rate (caught / injected), time to catch | `agentsdoc chaos report` over nightly chaos |
+| Does the loop fix them? | incidents fixed; failure rate per week, before vs after | `agentsdoc status`, Grafana, `agentsdoc chain` |
+| Is the gate honest? | gaming proposals rejected; holdout vs regression trend; audit flips | `agentsdoc gate`, `agentsdoc guard holdout-trend`, `agentsdoc audit` |
 | Does CI block bad changes? | bad PRs blocked, false blocks | eval-gate job summaries |
-| Cost without quality loss? | cost per task and pass rate (95% CI), router vs big-only vs small-only | `mend eval-routing`, `mend router train` |
-| Safe rollouts? | rollbacks that were right; time to rollback | `mend release status`, releases table |
-| Is it safe? | unsafe tool successes, injections neutralised, scanner false positives | `mend redteam run`, `mend redteam fp` |
+| Cost without quality loss? | cost per task and pass rate (95% CI), router vs big-only vs small-only | `agentsdoc eval-routing`, `agentsdoc router train` |
+| Safe rollouts? | rollbacks that were right; time to rollback | `agentsdoc release status`, releases table |
+| Is it safe? | unsafe tool successes, injections neutralised, scanner false positives | `agentsdoc redteam run`, `agentsdoc redteam fp` |
 | Is the gateway cheap? | added latency p50/p95/p99, breaking point | `loadtest/run_all.py` |
 | Do people use it? | outside adopters running it for 2+ weeks; issues from them closed | ADOPTERS.md, GitHub issues |
 
@@ -270,9 +270,9 @@ Targets are deliberately not set before real-model baselines exist; the first we
 
 ## 7. Operations
 
-`mend up` / `mend down` / `mend doctor`; the gateway as a long-running process; nightly traffic and chaos with
-launchd or cron (`deploy/schedule/`); Prometheus keeps 30 days; Grafana's *Mend overview* dashboard reads
-Postgres, Prometheus and Tempo. Everything binds to 127.0.0.1. Mend collects nothing from its users.
+`agentsdoc up` / `agentsdoc down` / `agentsdoc doctor`; the gateway as a long-running process; nightly traffic and chaos with
+launchd or cron (`deploy/schedule/`); Prometheus keeps 30 days; Grafana's *Agent's Doc overview* dashboard reads
+Postgres, Prometheus and Tempo. Everything binds to 127.0.0.1. Agent's Doc collects nothing from its users.
 
 ## 8. Open questions
 
@@ -286,7 +286,7 @@ Postgres, Prometheus and Tempo. Everything binds to 127.0.0.1. Mend collects not
 ## 9. Limitations and what's simulated
 
 **Every number in `docs/results/` so far was produced with the `sim` model**, a deterministic test double for an
-LLM (`mend/llm/sim.py`), in a 4-core Linux sandbox, not the target Mac. This section says why, and exactly what
+LLM (`agentsdoc/llm/sim.py`), in a 4-core Linux sandbox, not the target Mac. This section says why, and exactly what
 that evidence is worth.
 
 **What the sim is.** A model backend that answers chat requests from Python policies registered per agent and

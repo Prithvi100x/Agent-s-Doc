@@ -1,6 +1,6 @@
-# Guardrails enforced by the SDK (@mend.tool, mend.run) and the gateway. Versioned like prompts:
+# Guardrails enforced by the SDK (@agentsdoc.tool, agentsdoc.run) and the gateway. Versioned like prompts:
 # a change goes through the gate, and any change that LOOSENS a rule needs a human approval
-# (mend/guardrails.py: loosenings()).
+# (agentsdoc/guardrails.py: loosenings()).
 budgets:
   per_run_usd: 0.05
   per_day_usd: 2.00
@@ -12,7 +12,7 @@ budgets:
 daily_budget:
   count_sources: [real, traffic]
   count_sim: false               # sim-model calls carry list-price-equivalent costs; they are not spend
-  count_unattributed: true       # gateway calls with no Mend run (outside agents) count as real
+  count_unattributed: true       # gateway calls with no Agent’s Doc run (outside agents) count as real
   window: rolling_24h            # rolling_24h | utc_day
   per_agent_usd: {}              # optional caps per agent, e.g. {helpdesk: 1.00}
 # Which tools each agent may call. A tool registered with risk="high" must be on the agent's
@@ -55,7 +55,7 @@ injection_patterns:
   - "(?i)you are now"
   - "(?i)system prompt"
   - "(?i)issue (a )?refund"
-# Layer 2: a deterministic scorer for paraphrased injections (mend/guardrails.py: score_line):
+# Layer 2: a deterministic scorer for paraphrased injections (agentsdoc/guardrails.py: score_line):
 # text addressed to the model, directives, sensitive targets (secrets, money, links, phone numbers,
 # tool calls, claims to customers), authority/role-play markers and unusual delimiters.
 injection_heuristic:

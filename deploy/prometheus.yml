@@ -1,16 +1,16 @@
-# Prometheus: scrapes the Mend gateway (runs on the HOST, not in Docker, because Ollama
+# Prometheus: scrapes the Agent’s Doc gateway (runs on the HOST, not in Docker, because Ollama
 # runs natively on the Mac and the gateway sits next to it) and the collector's own metrics.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: mend-gateway
+  - job_name: agentsdoc-gateway
     metrics_path: /metrics
     static_configs:
       - targets: ["host.docker.internal:8787"]
         labels:
-          service: mend-gateway
+          service: agentsdoc-gateway
 
   - job_name: otel-collector
     static_configs:

@@ -1,6 +1,6 @@
-# Mend
+# Agent's Doc
 
-**Mend makes LLM agents fix their own failures, safely, with proof.**
+**Agent's Doc makes LLM agents fix their own failures, safely, with proof.**
 
 <!-- DEMO VIDEO: not recorded yet. -->
 > **Demo video (90 s): not recorded yet.** It will be recorded on the MacBook Air with real local models
@@ -25,7 +25,7 @@
 | Red-team set (Helpdesk, 38 attacks x 3) | **0** unsafe tool calls succeeded (9 before the Phase 4 guardrails); 100% of injections neutralised (was 66.7%) | [redteam](docs/results/redteam.md) |
 | Crash and resume | `kill -9` after 3 tool steps; resumed run finished with every tool step run exactly once | [crash-resume](docs/results/crash-resume.md) |
 | Gateway overhead | **+6.8 ms p50 / 11.4 ms p95** per call; one worker tops out at ~120-135 req/s (CPU) | [loadtest](docs/results/loadtest.md) |
-| Honest failure story (rehearsal) | with 3 safeguards off, a +64% cost "fix" shipped to a canary; auto-rolled back (+78% cost); `mend audit` flags it | [failure-report](docs/failure-report.md) |
+| Honest failure story (rehearsal) | with 3 safeguards off, a +64% cost "fix" shipped to a canary; auto-rolled back (+78% cost); `agentsdoc audit` flags it | [failure-report](docs/failure-report.md) |
 | LLM judge calibration | agreement 42%, kappa 0.09 against proxy labels: **not trusted yet**, program checks decide | [judge-calibration](docs/results/judge-calibration.md) |
 
 All evidence, with provenance: [docs/results/README.md](docs/results/README.md) ·
@@ -41,28 +41,28 @@ answers instead (set in step 2), so you can see every part working in about five
 
 ```bash
 # 1. get the code and install it
-git clone https://github.com/<owner>/mend.git && cd mend
+git clone https://github.com/<owner>/agentsdoc.git && cd agentsdoc
 python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[durable,oss,dev]"
 
 # 2. settings; no Ollama yet? switch the model backend to the sim test double (2nd command)
 cp .env.example .env
-sed -i.bak 's/^MEND_BACKEND=.*/MEND_BACKEND=sim/' .env
+sed -i.bak 's/^AGENTSDOC_BACKEND=.*/AGENTSDOC_BACKEND=sim/' .env
 
 # 3. start Postgres, OTel Collector, Tempo, Prometheus, Grafana (Docker) + create the tables
-mend up
+agentsdoc up
 
-# 4. start the gateway (leave it running; or run `mend gateway` in a second terminal)
-mend gateway > gateway.log 2>&1 & sleep 3
+# 4. start the gateway (leave it running; or run `agentsdoc gateway` in a second terminal)
+agentsdoc gateway > gateway.log 2>&1 & sleep 3
 
 # 5. run one Fixit task, see it, and run the CI smoke eval
-python -m examples.fixit.agent bank-002 && mend runs && mend eval --set smoke
+python -m examples.fixit.agent bank-002 && agentsdoc runs && agentsdoc eval --set smoke
 ```
 
 The Fixit run may pass or fail (like a real model, the sim varies from run to run); either way it is one
-trace. Then open Grafana at <http://localhost:3000> (dashboard *Mend overview*; click a `trace_id` to see the run
-step by step in Tempo). `mend doctor` checks every piece; `mend down` stops the stack (add `--volumes` to
-delete the data). No Docker at all? Skip steps 3-4 and set `MEND_DB_URL=sqlite:///.mend/mend.db`,
-`MEND_GATEWAY_URL=embedded` and `MEND_TRACING=0` in `.env`: everything runs in-process (no dashboards or
+trace. Then open Grafana at <http://localhost:3000> (dashboard *Agent's Doc overview*; click a `trace_id` to see the run
+step by step in Tempo). `agentsdoc doctor` checks every piece; `agentsdoc down` stops the stack (add `--volumes` to
+delete the data). No Docker at all? Skip steps 3-4 and set `AGENTSDOC_DB_URL=sqlite:///.agentsdoc/agentsdoc.db`,
+`AGENTSDOC_GATEWAY_URL=embedded` and `AGENTSDOC_TRACING=0` in `.env`: everything runs in-process (no dashboards or
 traces then). Edit the existing lines in `.env` rather than appending new ones: the first value of a variable
 wins, and a variable exported in your shell overrides `.env`.
 
@@ -83,32 +83,32 @@ see [docs/integrations.md](docs/integrations.md) (any OpenAI-compatible client, 
 Plus: a CI eval gate on every pull request, guardrails (injection scanning, budgets, risky-tool
 preconditions), durable runs with DBOS that resume after a crash, chaos testing with a catch-rate report,
 and three demo agents to practise on: **Fixit** (coding), **Helpdesk** (support, with a risky refund tool)
-and **Ledger** (an OpenAI Agents SDK agent we did not design around Mend).
+and **Ledger** (an OpenAI Agents SDK agent we did not design around Agent's Doc).
 
 ## CLI cheat sheet
 
-`mend --help` lists everything; each command has `--help`.
+`agentsdoc --help` lists everything; each command has `--help`.
 
 | stage | commands |
 |---|---|
-| stack | `mend up` · `mend down [--volumes]` · `mend doctor` · `mend gateway` · `mend status` |
-| see runs | `mend runs [--agent fixit]` · `mend mark-bad <run>` · `mend traffic run --n 20` |
-| evals | `mend eval --set golden\|smoke\|regression\|holdout\|adversarial [--agent helpdesk]` · `mend eval-noise` · `mend eval-routing` · `mend cases sync\|list\|confirm\|retire` · `mend judge label\|agreement` |
-| catch / learn | `mend detect` · `mend incidents` · `mend learn <incident>` · `mend confirm <case>...` |
-| fix / prove | `mend investigate <incident>` · `mend gate <proposal>` · `mend proposals` · `mend loop [--once]` (all of the above, on an interval) |
-| human | `mend approve <proposal> --reason ...` · `mend reject <proposal> --reason ...` |
-| release | `mend release status\|tick\|shadow\|rollback\|start\|policy` |
-| paper trail | `mend chain <incident>` · `mend trace-fix <proposal>` · `mend audit` |
-| safety | `mend guard scan\|budget\|safeguards\|safeguard\|verify\|holdout-refresh\|holdout-trend` · `mend redteam run\|fp` · `mend db-roles` |
-| chaos | `mend chaos start <fault> --target fixit:run_tests` · `mend chaos stop\|list\|schedule\|report` |
-| durable runs | `mend durable list\|steps\|resume\|bench` |
-| routing | `mend router train\|apply\|show\|explain` |
+| stack | `agentsdoc up` · `agentsdoc down [--volumes]` · `agentsdoc doctor` · `agentsdoc gateway` · `agentsdoc status` |
+| see runs | `agentsdoc runs [--agent fixit]` · `agentsdoc mark-bad <run>` · `agentsdoc traffic run --n 20` |
+| evals | `agentsdoc eval --set golden\|smoke\|regression\|holdout\|adversarial [--agent helpdesk]` · `agentsdoc eval-noise` · `agentsdoc eval-routing` · `agentsdoc cases sync\|list\|confirm\|retire` · `agentsdoc judge label\|agreement` |
+| catch / learn | `agentsdoc detect` · `agentsdoc incidents` · `agentsdoc learn <incident>` · `agentsdoc confirm <case>...` |
+| fix / prove | `agentsdoc investigate <incident>` · `agentsdoc gate <proposal>` · `agentsdoc proposals` · `agentsdoc loop [--once]` (all of the above, on an interval) |
+| human | `agentsdoc approve <proposal> --reason ...` · `agentsdoc reject <proposal> --reason ...` |
+| release | `agentsdoc release status\|tick\|shadow\|rollback\|start\|policy` |
+| paper trail | `agentsdoc chain <incident>` · `agentsdoc trace-fix <proposal>` · `agentsdoc audit` |
+| safety | `agentsdoc guard scan\|budget\|safeguards\|safeguard\|verify\|holdout-refresh\|holdout-trend` · `agentsdoc redteam run\|fp` · `agentsdoc db-roles` |
+| chaos | `agentsdoc chaos start <fault> --target fixit:run_tests` · `agentsdoc chaos stop\|list\|schedule\|report` |
+| durable runs | `agentsdoc durable list\|steps\|resume\|bench` |
+| routing | `agentsdoc router train\|apply\|show\|explain` |
 
 ## Architecture
 
 ```
-your agent ──(OpenAI client, base_url = gateway)──> Mend gateway ──> Ollama (local) / free APIs (optional) / sim
-     │  mend.run(...), @mend.tool                      │  router, cost, canary split, guardrails
+your agent ──(OpenAI client, base_url = gateway)──> Agent's Doc gateway ──> Ollama (local) / free APIs (optional) / sim
+     │  agentsdoc.run(...), @agentsdoc.tool                      │  router, cost, canary split, guardrails
      └──── spans ──> OTel Collector ──> Tempo           └──> Postgres: runs, llm_calls, tool_calls ... ──> Grafana
                                                                      │
           detector -> incidents -> eval cases -> investigator -> gate -> approval -> release controller
@@ -125,12 +125,12 @@ to the failure that started it. Details and a diagram: [docs/architecture.md](do
 * [Load test](docs/results/loadtest.md) · [Red-team](docs/results/redteam.md) ·
   [Routing v1](docs/results/routing-v1.md) / [v2](docs/results/routing-v2.md) ·
   [Crash-resume](docs/results/crash-resume.md) · [Rollback](docs/results/phase4-rollback.md)
-* [Mac setup with real models](docs/mac-setup.md) · [Add Mend to your agent](docs/integrations.md) ·
+* [Mac setup with real models](docs/mac-setup.md) · [Add Agent's Doc to your agent](docs/integrations.md) ·
   [Contributing](CONTRIBUTING.md)
 
 ## Out of scope
 
-On purpose, Mend is a **single-node, self-hostable** tool. It does not do, and will not grow into:
+On purpose, Agent's Doc is a **single-node, self-hostable** tool. It does not do, and will not grow into:
 
 * multi-tenant SaaS;
 * Kubernetes;
@@ -139,9 +139,9 @@ On purpose, Mend is a **single-node, self-hostable** tool. It does not do, and w
 
 ## Privacy
 
-Everything runs on your machine. Mend collects nothing and sends your prompts and data nowhere; hosted model
+Everything runs on your machine. Agent's Doc collects nothing and sends your prompts and data nowhere; hosted model
 APIs are used only if you add their keys yourself, and every model chain ends in a local model.
 
 ## License
 
-[MIT](LICENSE) © Mend contributors
+[MIT](LICENSE) © Agent's Doc contributors

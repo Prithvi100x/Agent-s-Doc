@@ -23,7 +23,7 @@ def _free_port() -> int:
 def servers():
     uvicorn = pytest.importorskip("uvicorn")
     from loadtest.sim_server import app as sim_app
-    from mend.gateway.app import app as gw_app
+    from agentsdoc.gateway.app import app as gw_app
     started = []
     for app in (gw_app, sim_app):
         port = _free_port()
@@ -44,14 +44,14 @@ def servers():
 def _corpus(n=6):
     msgs = [{"role": "system", "content": "You are a test."}, {"role": "user", "content": "hello " * 50}]
     return [{"body": {"messages": msgs, "tools": []}, "agent": "fixit", "run": f"r{i % 2}",
-             "headers": {"x-mend-task-type": "bugfix"}} for i in range(n)]
+             "headers": {"x-agentsdoc-task-type": "bugfix"}} for i in range(n)]
 
 
 def test_stats_helpers():
     assert loadgen.pct([1, 2, 3, 4], 0.5) == 2.5
     assert loadgen.pct([5], 0.99) == 5
     body, headers = loadgen.request_for(_corpus()[0], {})
-    assert body["model"] == "auto" and headers["X-Mend-Agent"] == "loadtest" and len(headers["X-Mend-Run-Id"]) == 32
+    assert body["model"] == "auto" and headers["X-Agentsdoc-Agent"] == "loadtest" and len(headers["X-Agentsdoc-Run-Id"]) == 32
 
 
 def test_bench_and_ramp_smoke(servers, tmp_path):

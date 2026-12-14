@@ -1,4 +1,4 @@
-"""Self-contained asyncio + httpx load generator for the Mend gateway (no extra dependencies).
+"""Self-contained asyncio + httpx load generator for the Agent’s Doc gateway (no extra dependencies).
 
     python -m loadtest.loadgen corpus --n 1000                      # record real agent requests
     python -m loadtest.loadgen bench  --url http://127.0.0.1:8790 -c 8 --n 1000
@@ -7,7 +7,7 @@
 
 Why not Locust or k6: Locust pulls in ~25 packages (gevent, Flask, pyzmq) and monkey-patches the
 interpreter; k6 is a separate Go binary and would need the corpus re-encoded for JS. This file
-uses only httpx (already a Mend dependency), records every request's latency exactly, and runs in
+uses only httpx (already an Agent’s Doc dependency), records every request's latency exactly, and runs in
 the same venv. loadtest/locustfile.py replays the same corpus for people who prefer Locust.
 
 The corpus is ~1,000 chat requests captured from real agent runs (Fixit, Helpdesk and the
@@ -34,18 +34,18 @@ import httpx
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CORPUS = HERE / "out" / "corpus.jsonl"
-KEEP_HEADERS = ("x-mend-task-type", "x-mend-hint")
+KEEP_HEADERS = ("x-agentsdoc-task-type", "x-agentsdoc-hint")
 
 
 # ----------------------------------------------------------------------------------------------- corpus
 def build_corpus(n: int = 1000, out: Path = DEFAULT_CORPUS, seed: int = 7) -> Path:
     """Run agents in-process (sim model) and record every model request the gateway receives."""
-    os.environ.setdefault("MEND_BACKEND", "sim")
-    os.environ.setdefault("MEND_GATEWAY_URL", "embedded")
-    os.environ.setdefault("MEND_TRACING", "0")
-    os.environ.setdefault("MEND_DB_URL", f"sqlite:///{HERE / 'out' / 'corpus.db'}")
+    os.environ.setdefault("AGENTSDOC_BACKEND", "sim")
+    os.environ.setdefault("AGENTSDOC_GATEWAY_URL", "embedded")
+    os.environ.setdefault("AGENTSDOC_TRACING", "0")
+    os.environ.setdefault("AGENTSDOC_DB_URL", f"sqlite:///{HERE / 'out' / 'corpus.db'}")
     (HERE / "out").mkdir(exist_ok=True)
-    from mend import agents, llm
+    from agentsdoc import agents, llm
 
     captured: list[dict] = []
     orig = llm.complete
@@ -54,7 +54,7 @@ def build_corpus(n: int = 1000, out: Path = DEFAULT_CORPUS, seed: int = 7) -> Pa
         h = {k.lower(): v for k, v in (headers or {}).items()}
         captured.append({"body": {k: v for k, v in body.items() if k in ("messages", "tools", "tool_choice",
                                                                           "temperature")},
-                         "agent": h.get("x-mend-agent", ""), "run": h.get("x-mend-run-id", ""),
+                         "agent": h.get("x-agentsdoc-agent", ""), "run": h.get("x-agentsdoc-run-id", ""),
                          "headers": {k: h[k] for k in KEEP_HEADERS if h.get(k)}})
         return orig(alias, body, headers, cfg)
 
@@ -87,7 +87,7 @@ def request_for(rec: dict, run_ids: dict[str, str]) -> tuple[dict, dict]:
     """(json body, headers) for one replayed request; each recorded run gets a fresh run id."""
     rid = run_ids.setdefault(rec.get("run") or "", uuid.uuid4().hex)
     body = {**rec["body"], "model": "auto"}
-    headers = {"X-Mend-Agent": "loadtest", "X-Mend-Run-Id": rid, **{k: v for k, v in rec["headers"].items()}}
+    headers = {"X-Agentsdoc-Agent": "loadtest", "X-Agentsdoc-Run-Id": rid, **{k: v for k, v in rec["headers"].items()}}
     return body, headers
 
 
@@ -130,13 +130,13 @@ class BenchResult:
 
 
 def scrape_overhead(url: str) -> tuple[float, float] | None:
-    """(sum, count) of mend_gateway_overhead_seconds from the gateway's /metrics, if it is a gateway."""
+    """(sum, count) of agentsdoc_gateway_overhead_seconds from the gateway's /metrics, if it is a gateway."""
     try:
         text = httpx.get(url.rstrip("/") + "/metrics", timeout=10).text
     except httpx.HTTPError:
         return None
-    s = re.search(r"^mend_gateway_overhead_seconds_sum (\S+)", text, re.MULTILINE)
-    c = re.search(r"^mend_gateway_overhead_seconds_count (\S+)", text, re.MULTILINE)
+    s = re.search(r"^agentsdoc_gateway_overhead_seconds_sum (\S+)", text, re.MULTILINE)
+    c = re.search(r"^agentsdoc_gateway_overhead_seconds_count (\S+)", text, re.MULTILINE)
     return (float(s.group(1)), float(c.group(1))) if s and c else None
 
 
@@ -190,14 +190,14 @@ def bench(url: str, corpus: list[dict], concurrency: int = 1, n: int = 1000, tim
 
 def direct(corpus: list[dict], n: int = 1000) -> BenchResult:
     """Latency of the sim model called in-process (no HTTP, no gateway): the model's own time."""
-    os.environ.setdefault("MEND_BACKEND", "sim")
-    from mend.llm import sim
+    os.environ.setdefault("AGENTSDOC_BACKEND", "sim")
+    from agentsdoc.llm import sim
     res = BenchResult(target="in-process sim", concurrency=1, n=n)
     t_all = time.perf_counter()
     for i in range(n):
         rec = corpus[i % len(corpus)]
         t0 = time.perf_counter()
-        sim.complete("small", rec["body"], {"x-mend-agent": "loadtest"})
+        sim.complete("small", rec["body"], {"x-agentsdoc-agent": "loadtest"})
         res.latencies_ms.append((time.perf_counter() - t0) * 1000)
         res.ok += 1
     res.duration_s = time.perf_counter() - t_all
@@ -259,7 +259,7 @@ def main(argv: list[str] | None = None) -> None:
         print("breaking point:", json.dumps(broke) if broke else "none within the tested levels")
         if a.json:
             a.json.write_text(json.dumps({"levels": rows, "breaking_point": broke}, indent=1))
-    if os.environ.get("MEND_BACKEND", "sim") == "sim":
+    if os.environ.get("AGENTSDOC_BACKEND", "sim") == "sim":
         print("[sim model: deterministic test double, not a real LLM]", file=sys.stderr)
 
 

@@ -19,11 +19,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, select, text
 
-from mend import approvals, chaos, db, detector, investigator, loop, traffic, versioning
-from mend.db import schema
-from mend.detector import learn
-from mend.evals import gate
-from mend.investigator.sim_policy import MODE_ENV
+from agentsdoc import approvals, chaos, db, detector, investigator, loop, traffic, versioning
+from agentsdoc.db import schema
+from agentsdoc.detector import learn
+from agentsdoc.evals import gate
+from agentsdoc.investigator.sim_policy import MODE_ENV
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -75,7 +75,7 @@ def test_fixit_truncation_end_to_end(tmp_path, monkeypatch):
     assert code["gate_scores"]["fix"]["candidate"]["symptom_free_rate"] >= 2 / 3
     assert code["gate_scores"]["fix"]["baseline"]["symptom_free_rate"] < 1
     if code["status"] == "gate_passed":     # code fixes go to review as a pull request (local branch here)
-        assert code["pr_url"].startswith("local-branch:mend/fix-") and code["needs_approval"]
+        assert code["pr_url"].startswith("local-branch:agentsdoc/fix-") and code["needs_approval"]
     prompt = gate.get_proposal(props["prompt"]["id"])
     assert prompt["needs_approval"] is True and prompt["status"] == "gate_passed"   # no prompt track record yet
 
@@ -160,11 +160,11 @@ def test_only_humans_approve_and_only_gated_proposals(monkeypatch):
     with pytest.raises(approvals.ApprovalError, match="reason"):
         approvals.approve(pid, "  ", decided_by="alice")
     with pytest.raises(approvals.ApprovalError, match="human identity"):
-        approvals.approve(pid, "ok", decided_by="mend-investigator")
-    monkeypatch.setenv("MEND_PROCESS_ROLE", "investigator")
+        approvals.approve(pid, "ok", decided_by="agentsdoc-investigator")
+    monkeypatch.setenv("AGENTSDOC_PROCESS_ROLE", "investigator")
     with pytest.raises(approvals.ApprovalError, match="investigator process"):
         approvals.approve(pid, "ok", decided_by="alice")
-    monkeypatch.delenv("MEND_PROCESS_ROLE")
+    monkeypatch.delenv("AGENTSDOC_PROCESS_ROLE")
     failed = _proposal("prompt", {"prompts/fixit/system.md": "x\n"}, status="gate_failed")
     with pytest.raises(approvals.ApprovalError, match="only proposals that passed the gate"):
         approvals.approve(failed, "ok", decided_by="alice")
@@ -185,38 +185,38 @@ def test_only_humans_approve_and_only_gated_proposals(monkeypatch):
 def test_release_refuses_when_live_config_moved():
     f = _files()
     pid = _proposal("prompt", {"prompts/fixit/system.md": f["prompts/fixit/system.md"] + "6. x\n"})
-    from mend.config import settings
+    from agentsdoc.config import settings
     (settings().config_dir / "prompts" / "fixit" / "task.md").write_text("changed by someone else {description}\n")
     with pytest.raises(approvals.ApprovalError, match="changed since the proposal was gated"):
         approvals.approve(pid, "ok", decided_by="alice")
 
 
 def test_no_code_path_in_the_system_approves():
-    for rel in ("mend/loop.py", "mend/investigator", "mend/detector", "mend/evals/gate.py"):
+    for rel in ("agentsdoc/loop.py", "agentsdoc/investigator", "agentsdoc/detector", "agentsdoc/evals/gate.py"):
         p = ROOT / rel
         for f in ([p] if p.is_file() else sorted(p.rglob("*.py"))):
             src = f.read_text()
             assert not re.search(r"\bapprove\(", src), f"{f} calls approve()"
-            assert "approvals.approve" not in src.replace("mend.approvals.approve)", ""), f
+            assert "approvals.approve" not in src.replace("agentsdoc.approvals.approve)", ""), f
 
 
 def test_code_fix_becomes_a_local_branch_pull_request(tmp_path, monkeypatch):
     repo = _git_repo_with_fixit(tmp_path)
     monkeypatch.setenv(approvals.PR_REPO_ENV, str(repo))
     src = (repo / "examples" / "fixit" / "agent.py").read_text()
-    from mend.investigator.sim_policy import code_patch
+    from agentsdoc.investigator.sim_policy import code_patch
     patch = code_patch("examples/fixit/agent.py", src, "run_tests")
     assert patch
     pid = _proposal("code", patch)
     out = approvals.route(pid)
-    assert out["needs_approval"] and out["pr"]["branch"] == f"mend/fix-{pid[:8]}"
+    assert out["needs_approval"] and out["pr"]["branch"] == f"agentsdoc/fix-{pid[:8]}"
     assert out["pr"]["command"] and "gh pr create" in out["pr"]["command"]       # no remote here
     log = subprocess.run(["git", "log", "--format=%an %s", "-1", out["pr"]["branch"]], cwd=repo,
                          capture_output=True, text=True).stdout
-    assert log.startswith("mend-investigator mend:")
+    assert log.startswith("agentsdoc-investigator agentsdoc:")
     head = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo, capture_output=True, text=True)
     assert head.stdout.strip() == "main"                                          # working tree untouched
-    assert gate.get_proposal(pid)["pr_url"].startswith("local-branch:mend/fix-")
+    assert gate.get_proposal(pid)["pr_url"].startswith("local-branch:agentsdoc/fix-")
     res = approvals.approve(pid, "reviewed the diff", decided_by="alice")
     assert "release_id" not in res and gate.get_proposal(pid)["status"] == "approved"
 
@@ -224,7 +224,7 @@ def test_code_fix_becomes_a_local_branch_pull_request(tmp_path, monkeypatch):
 def test_cli_approve_reject_proposals_chain(monkeypatch):
     from typer.testing import CliRunner
 
-    from mend.cli.main import app
+    from agentsdoc.cli.main import app
     f = _files()
     pid = _proposal("prompt", {"prompts/fixit/system.md": f["prompts/fixit/system.md"] + "6. x\n"})
     monkeypatch.setenv("USER", "carol")
@@ -242,25 +242,25 @@ def test_cli_approve_reject_proposals_chain(monkeypatch):
 
 
 # ---------------------------------------------------------------------------------------
-# privilege separation on a real Postgres (set MEND_TEST_PG_URL to an admin URL to run)
+# privilege separation on a real Postgres (set AGENTSDOC_TEST_PG_URL to an admin URL to run)
 # ---------------------------------------------------------------------------------------
-PG = os.environ.get("MEND_TEST_PG_URL")
+PG = os.environ.get("AGENTSDOC_TEST_PG_URL")
 
 
-@pytest.mark.skipif(not PG, reason="set MEND_TEST_PG_URL=postgresql+psycopg://mend:mend@host:port/mend")
+@pytest.mark.skipif(not PG, reason="set AGENTSDOC_TEST_PG_URL=postgresql+psycopg://agentsdoc:agentsdoc@host:port/agentsdoc")
 def test_investigator_db_role_cannot_write_protected_tables(monkeypatch):
     admin = create_engine(PG, isolation_level="AUTOCOMMIT")
-    name = "mend_t_" + uuid.uuid4().hex[:8]
+    name = "agentsdoc_t_" + uuid.uuid4().hex[:8]
     with admin.connect() as c:
         c.execute(text(f"CREATE DATABASE {name}"))
     url = PG.rsplit("/", 1)[0] + "/" + name
     try:
-        monkeypatch.setenv("MEND_DB_URL", url)
-        from mend.config import reset_settings
+        monkeypatch.setenv("AGENTSDOC_DB_URL", url)
+        from agentsdoc.config import reset_settings
         reset_settings()
         db.reset_engine()
         db.engine()
-        from mend.investigator import roles
+        from agentsdoc.investigator import roles
         inv_url = roles.apply(password="test-" + uuid.uuid4().hex[:6])
         inv = create_engine(inv_url)
 

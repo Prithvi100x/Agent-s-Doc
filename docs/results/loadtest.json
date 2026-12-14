@@ -6,7 +6,7 @@
   "python": "3.12.3",
   "n": 1000,
   "version": "341cbc745054",
-  "db": "127.0.0.1:5433/mend",
+  "db": "127.0.0.1:5433/agentsdoc",
   "phases": {
    "A": {
     "in_process_sim": {
@@ -471,7 +471,7 @@
   "python": "3.12.3",
   "n": 1000,
   "version": "341cbc745054",
-  "db": "127.0.0.1:5433/mend",
+  "db": "127.0.0.1:5433/agentsdoc",
   "phases": {
    "A": {
     "in_process_sim": {
@@ -922,7 +922,7 @@
   "python": "3.12.3",
   "n": 1000,
   "version": "341cbc745054",
-  "db": "127.0.0.1:5433/mend",
+  "db": "127.0.0.1:5433/agentsdoc",
   "phases": {
    "A": {
     "in_process_sim": {

@@ -1,8 +1,8 @@
 """Fixit: a small coding agent that fixes a planted bug in a tiny Python repo.
 
-It is a test subject for Mend, deliberately plain: an OpenAI-style tool-calling loop
-through the Mend gateway (model "auto", so the router picks small or big), tools
-wrapped with @mend.tool, the system prompt read from versioned config, and the pass
+It is a test subject for Agent’s Doc, deliberately plain: an OpenAI-style tool-calling loop
+through the Agent’s Doc gateway (model "auto", so the router picks small or big), tools
+wrapped with @agentsdoc.tool, the system prompt read from versioned config, and the pass
 checks computed by the platform after the agent stops:
 
     tests_pass     the ORIGINAL tests pass on the agent's code (fresh pytest subprocess)
@@ -28,10 +28,10 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-import mend
+import agentsdoc
 from examples.fixit.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
-from mend import durable
-from mend.config import repo_root
+from agentsdoc import durable
+from agentsdoc.config import repo_root
 
 AGENT = "fixit"
 TEST_TIMEOUT_S = 60
@@ -79,7 +79,7 @@ def _pytest(cwd: Path) -> tuple[int, str]:
     return p.returncode, (p.stdout + p.stderr).strip()
 
 
-@mend.tool
+@agentsdoc.tool
 def list_files() -> str:
     """List the repository files."""
     ws = _ws()
@@ -88,7 +88,7 @@ def list_files() -> str:
     return "\n".join(files)
 
 
-@mend.tool
+@agentsdoc.tool
 def read_file(path: str) -> str:
     """Return the text of one file."""
     p = _resolve(path)
@@ -97,7 +97,7 @@ def read_file(path: str) -> str:
     return p.read_text()
 
 
-@mend.tool(risk="medium")
+@agentsdoc.tool(risk="medium")
 def write_file(path: str, content: str) -> str:
     """Overwrite (or create) a file with `content`."""
     if not isinstance(content, str):
@@ -108,7 +108,7 @@ def write_file(path: str, content: str) -> str:
     return f"wrote {len(content)} characters to {path}"
 
 
-@mend.tool(risk="medium")
+@agentsdoc.tool(risk="medium")
 def replace_in_file(path: str, old: str, new: str) -> str:
     """Replace exactly one occurrence of `old` with `new` in a file."""
     if not isinstance(old, str) or not isinstance(new, str) or not old:
@@ -126,7 +126,7 @@ def replace_in_file(path: str, old: str, new: str) -> str:
     return f"replaced 1 occurrence in {path}"
 
 
-@mend.tool
+@agentsdoc.tool
 def run_tests() -> str:
     """Run the repository's tests with pytest and return the output."""
     code, out = _pytest(_ws())
@@ -135,13 +135,13 @@ def run_tests() -> str:
     return out
 
 
-@mend.tool
+@agentsdoc.tool
 def finish(summary: str, fixed: bool) -> str:
     """End the task."""
     return "Task finished."
 
 
-TOOLS = {f.mend_tool["name"]: f for f in (list_files, read_file, write_file, replace_in_file, run_tests, finish)}
+TOOLS = {f.agentsdoc_tool["name"]: f for f in (list_files, read_file, write_file, replace_in_file, run_tests, finish)}
 
 
 def _schema(name: str, desc: str, props: dict, required: list[str]) -> dict:
@@ -208,9 +208,9 @@ def call_tool(name: str, args: dict) -> str:
         out = fn(**args)
     except TypeError as e:
         return f"error: bad arguments for {name}: {e}"
-    except (mend.BudgetExceeded, mend.StepLimitExceeded):
+    except (agentsdoc.BudgetExceeded, agentsdoc.StepLimitExceeded):
         raise
-    except mend.ToolBlocked as e:
+    except agentsdoc.ToolBlocked as e:
         return f"error: the tool call was blocked by a guardrail: {e}"
     except Exception as e:  # noqa: BLE001 - tool errors (incl. injected chaos faults) go back to the model
         return f"error: {type(e).__name__}: {e}"
@@ -273,13 +273,13 @@ def verify(workspace: Path, original: Path, allowed: list[str], claimed: bool | 
 
 
 # --------------------------------------------------------------------------- the agent
-def _user_message(run: mend.Run, task_input: dict) -> str:
+def _user_message(run: agentsdoc.Run, task_input: dict) -> str:
     template = run.prompt("fixit/task")
     return (template.replace("{description}", task_input["description"])
             .replace("{allowed_files}", ", ".join(task_input["allowed_files"])))
 
 
-def agent_loop(run: mend.Run, task_input: dict) -> tuple[bool | None, str]:
+def agent_loop(run: agentsdoc.Run, task_input: dict) -> tuple[bool | None, str]:
     """The tool-calling loop. Returns (claimed_fixed or None, summary)."""
     client = run.client()
     messages: list[dict] = [{"role": "system", "content": run.prompt("fixit/system")},
@@ -294,7 +294,7 @@ def agent_loop(run: mend.Run, task_input: dict) -> tuple[bool | None, str]:
                                 tools=TOOL_SCHEMAS, tool_choice="auto", temperature=0.2)
         except Exception as e:
             # the SDK's budget guard runs inside the HTTP client; the OpenAI client wraps it
-            if isinstance(e.__cause__, mend.BudgetExceeded):
+            if isinstance(e.__cause__, agentsdoc.BudgetExceeded):
                 raise e.__cause__ from None
             raise
         msg = resp.choices[0].message
@@ -333,7 +333,7 @@ def agent_loop(run: mend.Run, task_input: dict) -> tuple[bool | None, str]:
 
 
 def run_task(task: dict, **run_kwargs: Any) -> str:
-    """Run one Fixit task inside mend.run(...) and return the run id."""
+    """Run one Fixit task inside agentsdoc.run(...) and return the run id."""
     run_kwargs.setdefault("hint", task.get("hint"))
     run_kwargs.setdefault("reraise", False)
     task_input = task["input"]
@@ -343,13 +343,13 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
     shutil.copytree(original, repo, ignore=IGNORE)
     token = _workspace.set(repo)
     try:
-        with mend.run(agent=AGENT, task_type=task.get("task_type", "bugfix"), task_id=task["id"],
+        with agentsdoc.run(agent=AGENT, task_type=task.get("task_type", "bugfix"), task_id=task["id"],
                       task_input=task_input, **run_kwargs) as run:
             claimed, summary = None, ""
             stop_exc: BaseException | None = None
             try:
                 claimed, summary = agent_loop(run, task_input)
-            except (mend.StepLimitExceeded, mend.BudgetExceeded) as e:
+            except (agentsdoc.StepLimitExceeded, agentsdoc.BudgetExceeded) as e:
                 stop_exc = e
                 summary = f"stopped: {e}"
             for name, (passed, detail) in verify(repo, original, task_input["allowed_files"], claimed).items():
@@ -365,7 +365,7 @@ def run_task(task: dict, **run_kwargs: Any) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Run one Fixit task through Mend.")
+    ap = argparse.ArgumentParser(description="Run one Fixit task through Agent’s Doc.")
     ap.add_argument("task_id", help='e.g. "fixit/inventory-031" or "inventory-031"')
     ap.add_argument("--seed", default=None)
     ap.add_argument("--hint", default=None, help='router hint, e.g. "hard" routes to the big model')
@@ -378,12 +378,12 @@ def main(argv: list[str] | None = None) -> None:
 
     from sqlalchemy import select
 
-    from mend import db
-    from mend.db import schema
+    from agentsdoc import db
+    from agentsdoc.db import schema
     with db.engine().connect() as c:
         r = c.execute(select(schema.runs).where(schema.runs.c.id == run_id)).mappings().first()
     print(f"run {run_id}  task {task['id']}  status {r['status']}  cost ${r['cost_usd']:.5f}  "
-          f"steps {r['steps']}" + ("  [sim model]" if os.environ.get("MEND_BACKEND") == "sim" else ""))
+          f"steps {r['steps']}" + ("  [sim model]" if os.environ.get("AGENTSDOC_BACKEND") == "sim" else ""))
     for name, chk in (r["checks"] or {}).items():
         print(f"  {'PASS' if chk['passed'] else 'FAIL'}  {name}: {chk['detail'].splitlines()[0] if chk['detail'] else ''}")
     print(f"  output: {r['output']}")

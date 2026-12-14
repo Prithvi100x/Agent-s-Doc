@@ -1,4 +1,4 @@
-# Contributing to Mend
+# Contributing to Agent's Doc
 
 Thanks for looking. Issues, questions and pull requests are all welcome, including "I tried the quick start
 and got stuck at step N" (that is a bug in the docs, and it is the most useful report there is).
@@ -6,7 +6,7 @@ and got stuck at step N" (that is a bug in the docs, and it is the most useful r
 ## Set up
 
 ```bash
-git clone https://github.com/<owner>/mend.git && cd mend
+git clone https://github.com/<owner>/agentsdoc.git && cd agentsdoc
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[durable,oss,dev]"
 python -m pytest              # SQLite, in-process gateway and the sim model: no Docker, no GPU, no keys
@@ -26,8 +26,8 @@ Python 3.11 or newer. CI runs Python 3.12 on `ubuntu-latest`.
   check locally:
 
   ```bash
-  MEND_BACKEND=sim MEND_DB_URL=sqlite:////tmp/gate.db \
-    mend eval --agent fixit --set smoke --config-dir config --compare-config-dir /path/to/base/config \
+  AGENTSDOC_BACKEND=sim AGENTSDOC_DB_URL=sqlite:////tmp/gate.db \
+    agentsdoc eval --agent fixit --set smoke --config-dir config --compare-config-dir /path/to/base/config \
     --fail-on-regression
   ```
 
@@ -41,10 +41,10 @@ Python 3.11 or newer. CI runs Python 3.12 on `ubuntu-latest`.
 * **Local first, zero cost.** New dependencies must be free, open source and light; hosted APIs are optional
   extras with a local fallback, never required.
 * **The referee stays out of reach.** Code the investigator could use must not be able to change the eval suite,
-  gate thresholds, approval rules or safeguards. If your change touches `mend/evals/`, `mend/approvals.py`,
-  `deploy/postgres/` or the protected-path list in `mend/evals/gate.py`, say so in the PR description.
-* Additive database changes only (`mend/db/schema.py` must work on both Postgres and SQLite).
-* Add a CLI command in its own `mend/cli/cmd_<area>.py` with a `register(app)` function; it is picked up
+  gate thresholds, approval rules or safeguards. If your change touches `agentsdoc/evals/`, `agentsdoc/approvals.py`,
+  `deploy/postgres/` or the protected-path list in `agentsdoc/evals/gate.py`, say so in the PR description.
+* Additive database changes only (`agentsdoc/db/schema.py` must work on both Postgres and SQLite).
+* Add a CLI command in its own `agentsdoc/cli/cmd_<area>.py` with a `register(app)` function; it is picked up
   automatically.
 
 ## Design changes
@@ -52,9 +52,9 @@ Python 3.11 or newer. CI runs Python 3.12 on `ubuntu-latest`.
 Big decisions are recorded as short ADRs in [docs/adr/](docs/adr/). If your change reverses or adds one, add or
 update an ADR in the same pull request. The overall design is in [docs/design.md](docs/design.md).
 
-## Using Mend on your own agent?
+## Using Agent's Doc on your own agent?
 
-Please add yourself to [ADOPTERS.md](ADOPTERS.md). Mend never collects your data, so this is the only way we know.
+Please add yourself to [ADOPTERS.md](ADOPTERS.md). Agent's Doc never collects your data, so this is the only way we know.
 
 ## Licence
 

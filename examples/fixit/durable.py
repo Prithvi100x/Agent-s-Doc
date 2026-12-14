@@ -1,18 +1,18 @@
 """Fixit as a durable DBOS workflow: kill the process mid-task, start it again, and it resumes.
 
 The agent code is the ordinary Fixit loop (examples/fixit/agent.py); its model calls and tool
-calls go through mend.durable.call, which checkpoints them as DBOS steps when the loop runs
+calls go through agentsdoc.durable.call, which checkpoints them as DBOS steps when the loop runs
 inside this workflow. What this module adds:
 
-  * a workspace that survives the crash: <MEND_DURABLE_DIR>/fixit/<workflow id>/repo, created
+  * a workspace that survives the crash: <AGENTSDOC_DURABLE_DIR>/fixit/<workflow id>/repo, created
     in a checkpointed step (so it is copied once, and finished file edits stay on disk), and
     removed in the last step;
   * the platform checks (verify) as a checkpointed step;
-  * the same Mend run id across the crash (mend.durable.run).
+  * the same Agent’s Doc run id across the crash (agentsdoc.durable.run).
 
 Usage:
     python -m examples.fixit.durable run bank-001 --workflow-id demo-1
-    python -m examples.fixit.durable resume [demo-1]     # or: mend durable resume
+    python -m examples.fixit.durable resume [demo-1]     # or: agentsdoc durable resume
     python -m examples.fixit.durable run bank-001 --workflow-id demo-2 --pause-after-tools 3
         (demo/test aid: after 3 tool calls have been checkpointed the process prints PAUSED and
          waits, so you can kill -9 it at a known point)
@@ -34,9 +34,9 @@ from sqlalchemy import select
 
 from examples.fixit import agent as fixit
 from examples.fixit.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
-from mend import db, durable
-from mend.config import repo_root
-from mend.db import schema
+from agentsdoc import db, durable
+from agentsdoc.config import repo_root
+from agentsdoc.db import schema
 
 WORKFLOW_NAME = "fixit.task"
 
@@ -93,7 +93,7 @@ def fixit_workflow(task_id: str, opts: dict[str, Any]) -> dict[str, Any]:
             stop_exc: BaseException | None = None
             try:
                 claimed, summary = fixit.agent_loop(run, task_input)
-            except (fixit.mend.StepLimitExceeded, fixit.mend.BudgetExceeded) as e:
+            except (fixit.agentsdoc.StepLimitExceeded, fixit.agentsdoc.BudgetExceeded) as e:
                 stop_exc = e
                 summary = f"stopped: {e}"
             checks = durable.call("fixit.verify", _verify, repo, task_input["repo"],
@@ -120,7 +120,7 @@ def new_workflow_id(task_id: str) -> str:
 
 
 def run_task(task: dict, workflow_id: str | None = None, **run_kwargs: Any) -> str:
-    """Registry-compatible entry point: durable when mend.durable.enabled(), else plain Fixit."""
+    """Registry-compatible entry point: durable when agentsdoc.durable.enabled(), else plain Fixit."""
     if not durable.enabled():
         return fixit.run_task(task, **run_kwargs)
     run_kwargs.pop("reraise", None)
@@ -151,7 +151,7 @@ def _print_result(res: dict[str, Any]) -> None:
             schema.durable_runs.c.workflow_id == res["workflow_id"])).mappings().first()
         tools = c.execute(select(schema.tool_calls.c.step, schema.tool_calls.c.tool)
                           .where(schema.tool_calls.c.run_id == res["run_id"]).order_by(schema.tool_calls.c.id)).all()
-    sim = "  [sim model]" if os.environ.get("MEND_BACKEND") == "sim" else ""
+    sim = "  [sim model]" if os.environ.get("AGENTSDOC_BACKEND") == "sim" else ""
     print(f"workflow {res['workflow_id']}  run {r['id']}  task {r['task_id']}  status {r['status']}  "
           f"cost ${r['cost_usd']:.5f}  steps {r['steps']}{sim}")
     if link:
