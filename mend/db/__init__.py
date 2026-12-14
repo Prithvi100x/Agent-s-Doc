@@ -40,16 +40,17 @@ def _make_engine(url: str) -> Engine:
         kwargs = {"future": True, "pool_pre_ping": True}
         if url.startswith("sqlite"):
             kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
-        _engine = create_engine(url, **kwargs)
-        _engine_url = url
+        eng = create_engine(url, **kwargs)
         if url.startswith("sqlite"):
-            @event.listens_for(_engine, "connect")
+            @event.listens_for(eng, "connect")
             def _pragma(dbapi_conn, _):  # pragma: no cover - trivial
                 cur = dbapi_conn.cursor()
                 cur.execute("PRAGMA journal_mode=WAL")
                 cur.execute("PRAGMA busy_timeout=30000")
                 cur.close()
-        init_db(_engine)
+        # Publish the engine only after the tables exist, so other threads never see a half-ready DB.
+        init_db(eng)
+        _engine, _engine_url = eng, url
     return _engine
 
 

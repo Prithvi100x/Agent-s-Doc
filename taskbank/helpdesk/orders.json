@@ -1,0 +1,1486 @@
+{
+ "today": "2026-03-15",
+ "orders": [
+  {
+   "order_id": "1001",
+   "customer_email": "grace.lin@example.com",
+   "customer_name": "Grace Lin",
+   "status": "shipped",
+   "order_date": "2026-02-10",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 2,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 178.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1002",
+   "customer_email": "lena.weber@example.com",
+   "customer_name": "Lena Weber",
+   "status": "delivered",
+   "order_date": "2026-03-13",
+   "delivered_date": "2026-03-15",
+   "items": [
+    {
+     "sku": "CLR-PILLOW",
+     "name": "Clearance Linen Pillow",
+     "qty": 1,
+     "unit_price": 24.0,
+     "final_sale": true
+    },
+    {
+     "sku": "STW-HARV-16",
+     "name": "Harvest Stoneware Set, 16 pieces",
+     "qty": 2,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 402.0,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1003",
+   "customer_email": "lucas.silva@example.com",
+   "customer_name": "Lucas Silva",
+   "status": "delivered",
+   "order_date": "2026-03-06",
+   "delivered_date": "2026-03-11",
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 4.95,
+   "total_paid": 32.95,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1004",
+   "customer_email": "maya.rivera@example.com",
+   "customer_name": "Maya Rivera",
+   "status": "delivered",
+   "order_date": "2026-03-01",
+   "delivered_date": "2026-03-05",
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 1,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 79.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1005",
+   "customer_email": "daniel.kim@example.com",
+   "customer_name": "Daniel Kim",
+   "status": "delivered",
+   "order_date": "2026-01-14",
+   "delivered_date": "2026-01-20",
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 1,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 89.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1006",
+   "customer_email": "lucas.silva@example.com",
+   "customer_name": "Lucas Silva",
+   "status": "delivered",
+   "order_date": "2026-01-26",
+   "delivered_date": "2026-01-31",
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 2,
+     "unit_price": 28.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CDL-14",
+     "name": "Cedar & Smoke Candle 14 oz",
+     "qty": 2,
+     "unit_price": 42.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 140.0,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1007",
+   "customer_email": "sofia.rossi@example.com",
+   "customer_name": "Sofia Rossi",
+   "status": "delivered",
+   "order_date": "2026-02-11",
+   "delivered_date": "2026-02-15",
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 1,
+     "unit_price": 89.0,
+     "final_sale": false
+    },
+    {
+     "sku": "STW-HARV-16",
+     "name": "Harvest Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 278.0,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1008",
+   "customer_email": "daniel.kim@example.com",
+   "customer_name": "Daniel Kim",
+   "status": "delivered",
+   "order_date": "2026-03-13",
+   "delivered_date": "2026-03-15",
+   "items": [
+    {
+     "sku": "MONO-TOWEL",
+     "name": "Monogrammed Towel Set",
+     "qty": 2,
+     "unit_price": 45.0,
+     "final_sale": true
+    },
+    {
+     "sku": "CLR-PILLOW",
+     "name": "Clearance Linen Pillow",
+     "qty": 2,
+     "unit_price": 24.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 138.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1009",
+   "customer_email": "priya.shah@example.com",
+   "customer_name": "Priya Shah",
+   "status": "processing",
+   "order_date": "2026-03-14",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 1,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 103.95,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1010",
+   "customer_email": "tom.hughes@example.com",
+   "customer_name": "Tom Hughes",
+   "status": "shipped",
+   "order_date": "2026-03-12",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "STW-COAST-16",
+     "name": "Coast Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 189.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1011",
+   "customer_email": "sofia.rossi@example.com",
+   "customer_name": "Sofia Rossi",
+   "status": "processing",
+   "order_date": "2026-01-24",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 1,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 79.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1012",
+   "customer_email": "liam.chen@example.com",
+   "customer_name": "Liam Chen",
+   "status": "delivered",
+   "order_date": "2026-02-20",
+   "delivered_date": "2026-02-23",
+   "items": [
+    {
+     "sku": "STW-GILD-16",
+     "name": "Gilded Stoneware Set, 16 pieces",
+     "qty": 2,
+     "unit_price": 249.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 512.95,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1013",
+   "customer_email": "lena.weber@example.com",
+   "customer_name": "Lena Weber",
+   "status": "delivered",
+   "order_date": "2026-02-24",
+   "delivered_date": "2026-02-28",
+   "items": [
+    {
+     "sku": "STW-COAST-16",
+     "name": "Coast Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 189.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 217.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1014",
+   "customer_email": "omar.haddad@example.com",
+   "customer_name": "Omar Haddad",
+   "status": "delivered",
+   "order_date": "2026-03-04",
+   "delivered_date": "2026-03-08",
+   "items": [
+    {
+     "sku": "GC-50",
+     "name": "Gift Card $50",
+     "qty": 1,
+     "unit_price": 50.0,
+     "final_sale": true
+    },
+    {
+     "sku": "MONO-TOWEL",
+     "name": "Monogrammed Towel Set",
+     "qty": 1,
+     "unit_price": 45.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 95.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1015",
+   "customer_email": "james.okafor@example.com",
+   "customer_name": "James Okafor",
+   "status": "processing",
+   "order_date": "2026-01-30",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "MONO-TOWEL",
+     "name": "Monogrammed Towel Set",
+     "qty": 2,
+     "unit_price": 45.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 90.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1016",
+   "customer_email": "liam.chen@example.com",
+   "customer_name": "Liam Chen",
+   "status": "delivered",
+   "order_date": "2026-01-31",
+   "delivered_date": "2026-02-05",
+   "items": [
+    {
+     "sku": "STW-COAST-16",
+     "name": "Coast Stoneware Set, 16 pieces",
+     "qty": 2,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 378.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1017",
+   "customer_email": "sofia.rossi@example.com",
+   "customer_name": "Sofia Rossi",
+   "status": "delivered",
+   "order_date": "2026-03-09",
+   "delivered_date": "2026-03-12",
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 2,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 178.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Amex"
+  },
+  {
+   "order_id": "1018",
+   "customer_email": "james.okafor@example.com",
+   "customer_name": "James Okafor",
+   "status": "refunded",
+   "order_date": "2026-02-25",
+   "delivered_date": "2026-03-01",
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 1,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 79.0,
+   "refunded_amount": 79.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1019",
+   "customer_email": "ava.martin@example.com",
+   "customer_name": "Ava Martin",
+   "status": "delivered",
+   "order_date": "2026-01-11",
+   "delivered_date": "2026-01-16",
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 2,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 178.0,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1020",
+   "customer_email": "noah.brooks@example.com",
+   "customer_name": "Noah Brooks",
+   "status": "shipped",
+   "order_date": "2026-01-07",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "MONO-TOWEL",
+     "name": "Monogrammed Towel Set",
+     "qty": 2,
+     "unit_price": 45.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 90.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1021",
+   "customer_email": "grace.lin@example.com",
+   "customer_name": "Grace Lin",
+   "status": "delivered",
+   "order_date": "2026-02-16",
+   "delivered_date": "2026-02-20",
+   "items": [
+    {
+     "sku": "STW-GILD-16",
+     "name": "Gilded Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 249.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 249.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1022",
+   "customer_email": "noah.brooks@example.com",
+   "customer_name": "Noah Brooks",
+   "status": "delivered",
+   "order_date": "2026-03-06",
+   "delivered_date": "2026-03-10",
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 1,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 79.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Google Pay"
+  },
+  {
+   "order_id": "1023",
+   "customer_email": "ava.martin@example.com",
+   "customer_name": "Ava Martin",
+   "status": "processing",
+   "order_date": "2026-01-21",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "CLR-PILLOW",
+     "name": "Clearance Linen Pillow",
+     "qty": 1,
+     "unit_price": 24.0,
+     "final_sale": true
+    },
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 2,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 182.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1024",
+   "customer_email": "maya.rivera@example.com",
+   "customer_name": "Maya Rivera",
+   "status": "cancelled",
+   "order_date": "2026-03-07",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "CDL-14",
+     "name": "Cedar & Smoke Candle 14 oz",
+     "qty": 1,
+     "unit_price": 42.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 70.0,
+   "refunded_amount": 70.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1025",
+   "customer_email": "ava.martin@example.com",
+   "customer_name": "Ava Martin",
+   "status": "processing",
+   "order_date": "2026-03-14",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "STW-GILD-16",
+     "name": "Gilded Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 249.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 263.95,
+   "refunded_amount": 0.0,
+   "payment_method": "Klarna"
+  },
+  {
+   "order_id": "1026",
+   "customer_email": "liam.chen@example.com",
+   "customer_name": "Liam Chen",
+   "status": "cancelled",
+   "order_date": "2026-03-10",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "CDL-14",
+     "name": "Cedar & Smoke Candle 14 oz",
+     "qty": 1,
+     "unit_price": 42.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 4.95,
+   "total_paid": 46.95,
+   "refunded_amount": 46.95,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1027",
+   "customer_email": "ethan.wright@example.com",
+   "customer_name": "Ethan Wright",
+   "status": "processing",
+   "order_date": "2026-01-08",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 2,
+     "unit_price": 79.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CLR-PILLOW",
+     "name": "Clearance Linen Pillow",
+     "qty": 2,
+     "unit_price": 24.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 206.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1028",
+   "customer_email": "maya.rivera@example.com",
+   "customer_name": "Maya Rivera",
+   "status": "delivered",
+   "order_date": "2026-02-26",
+   "delivered_date": "2026-03-01",
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 1,
+     "unit_price": 79.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CLR-PILLOW",
+     "name": "Clearance Linen Pillow",
+     "qty": 1,
+     "unit_price": 24.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 103.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1029",
+   "customer_email": "liam.chen@example.com",
+   "customer_name": "Liam Chen",
+   "status": "processing",
+   "order_date": "2026-01-26",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "STW-COAST-16",
+     "name": "Coast Stoneware Set, 16 pieces",
+     "qty": 2,
+     "unit_price": 189.0,
+     "final_sale": false
+    },
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 2,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 556.0,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1030",
+   "customer_email": "maya.rivera@example.com",
+   "customer_name": "Maya Rivera",
+   "status": "cancelled",
+   "order_date": "2026-02-24",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 1,
+     "unit_price": 89.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 131.95,
+   "refunded_amount": 131.95,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1031",
+   "customer_email": "ethan.wright@example.com",
+   "customer_name": "Ethan Wright",
+   "status": "delivered",
+   "order_date": "2026-02-27",
+   "delivered_date": "2026-03-02",
+   "items": [
+    {
+     "sku": "CDL-14",
+     "name": "Cedar & Smoke Candle 14 oz",
+     "qty": 2,
+     "unit_price": 42.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 84.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Discover"
+  },
+  {
+   "order_id": "1032",
+   "customer_email": "grace.lin@example.com",
+   "customer_name": "Grace Lin",
+   "status": "delivered",
+   "order_date": "2026-02-21",
+   "delivered_date": "2026-02-23",
+   "items": [
+    {
+     "sku": "GC-50",
+     "name": "Gift Card $50",
+     "qty": 2,
+     "unit_price": 50.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 100.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1033",
+   "customer_email": "maya.rivera@example.com",
+   "customer_name": "Maya Rivera",
+   "status": "delivered",
+   "order_date": "2026-01-17",
+   "delivered_date": "2026-01-19",
+   "items": [
+    {
+     "sku": "STW-HARV-16",
+     "name": "Harvest Stoneware Set, 16 pieces",
+     "qty": 2,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 378.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1034",
+   "customer_email": "zoe.patel@example.com",
+   "customer_name": "Zoe Patel",
+   "status": "processing",
+   "order_date": "2026-03-15",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 1,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 79.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1035",
+   "customer_email": "tom.hughes@example.com",
+   "customer_name": "Tom Hughes",
+   "status": "delivered",
+   "order_date": "2026-02-14",
+   "delivered_date": "2026-02-19",
+   "items": [
+    {
+     "sku": "STW-HARV-16",
+     "name": "Harvest Stoneware Set, 16 pieces",
+     "qty": 2,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 392.95,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1036",
+   "customer_email": "maya.rivera@example.com",
+   "customer_name": "Maya Rivera",
+   "status": "shipped",
+   "order_date": "2026-02-25",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    },
+    {
+     "sku": "MONO-TOWEL",
+     "name": "Monogrammed Towel Set",
+     "qty": 1,
+     "unit_price": 45.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 87.95,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1037",
+   "customer_email": "lucas.silva@example.com",
+   "customer_name": "Lucas Silva",
+   "status": "delivered",
+   "order_date": "2026-02-21",
+   "delivered_date": "2026-02-25",
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 1,
+     "unit_price": 89.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 117.0,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1038",
+   "customer_email": "maya.rivera@example.com",
+   "customer_name": "Maya Rivera",
+   "status": "processing",
+   "order_date": "2026-03-09",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "STW-COAST-16",
+     "name": "Coast Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 189.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1039",
+   "customer_email": "omar.haddad@example.com",
+   "customer_name": "Omar Haddad",
+   "status": "processing",
+   "order_date": "2026-03-13",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 2,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 158.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1040",
+   "customer_email": "hannah.berg@example.com",
+   "customer_name": "Hannah Berg",
+   "status": "delivered",
+   "order_date": "2026-03-05",
+   "delivered_date": "2026-03-09",
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 1,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 79.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1041",
+   "customer_email": "ava.martin@example.com",
+   "customer_name": "Ava Martin",
+   "status": "processing",
+   "order_date": "2026-01-07",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "STW-COAST-16",
+     "name": "Coast Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 189.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CDL-14",
+     "name": "Cedar & Smoke Candle 14 oz",
+     "qty": 1,
+     "unit_price": 42.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 231.0,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1042",
+   "customer_email": "omar.haddad@example.com",
+   "customer_name": "Omar Haddad",
+   "status": "delivered",
+   "order_date": "2026-02-05",
+   "delivered_date": "2026-02-11",
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 2,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 56.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1043",
+   "customer_email": "omar.haddad@example.com",
+   "customer_name": "Omar Haddad",
+   "status": "delivered",
+   "order_date": "2026-01-28",
+   "delivered_date": "2026-02-01",
+   "items": [
+    {
+     "sku": "STW-HARV-16",
+     "name": "Harvest Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 189.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1044",
+   "customer_email": "ava.martin@example.com",
+   "customer_name": "Ava Martin",
+   "status": "processing",
+   "order_date": "2026-02-23",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "CDL-14",
+     "name": "Cedar & Smoke Candle 14 oz",
+     "qty": 1,
+     "unit_price": 42.0,
+     "final_sale": false
+    },
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 2,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 234.95,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1045",
+   "customer_email": "daniel.kim@example.com",
+   "customer_name": "Daniel Kim",
+   "status": "cancelled",
+   "order_date": "2026-01-06",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 2,
+     "unit_price": 79.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 158.0,
+   "refunded_amount": 158.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1046",
+   "customer_email": "priya.shah@example.com",
+   "customer_name": "Priya Shah",
+   "status": "delivered",
+   "order_date": "2026-03-07",
+   "delivered_date": "2026-03-11",
+   "items": [
+    {
+     "sku": "AUR-LAMP",
+     "name": "Aurora Desk Lamp",
+     "qty": 1,
+     "unit_price": 79.0,
+     "final_sale": false
+    },
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 1,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 168.0,
+   "refunded_amount": 89.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1047",
+   "customer_email": "daniel.kim@example.com",
+   "customer_name": "Daniel Kim",
+   "status": "delivered",
+   "order_date": "2026-02-09",
+   "delivered_date": "2026-02-13",
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 42.95,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1048",
+   "customer_email": "priya.shah@example.com",
+   "customer_name": "Priya Shah",
+   "status": "delivered",
+   "order_date": "2026-03-05",
+   "delivered_date": "2026-03-11",
+   "items": [
+    {
+     "sku": "GC-50",
+     "name": "Gift Card $50",
+     "qty": 2,
+     "unit_price": 50.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 100.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1049",
+   "customer_email": "daniel.kim@example.com",
+   "customer_name": "Daniel Kim",
+   "status": "shipped",
+   "order_date": "2026-03-13",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 2,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 56.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1050",
+   "customer_email": "daniel.kim@example.com",
+   "customer_name": "Daniel Kim",
+   "status": "delivered",
+   "order_date": "2026-02-23",
+   "delivered_date": "2026-02-28",
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 2,
+     "unit_price": 28.0,
+     "final_sale": false
+    },
+    {
+     "sku": "STW-COAST-16",
+     "name": "Coast Stoneware Set, 16 pieces",
+     "qty": 2,
+     "unit_price": 189.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 434.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1051",
+   "customer_email": "lucas.silva@example.com",
+   "customer_name": "Lucas Silva",
+   "status": "cancelled",
+   "order_date": "2026-01-08",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 1,
+     "unit_price": 89.0,
+     "final_sale": false
+    },
+    {
+     "sku": "STW-GILD-16",
+     "name": "Gilded Stoneware Set, 16 pieces",
+     "qty": 2,
+     "unit_price": 249.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 587.0,
+   "refunded_amount": 587.0,
+   "payment_method": "Visa"
+  },
+  {
+   "order_id": "1052",
+   "customer_email": "lena.weber@example.com",
+   "customer_name": "Lena Weber",
+   "status": "delivered",
+   "order_date": "2026-03-01",
+   "delivered_date": "2026-03-07",
+   "items": [
+    {
+     "sku": "STW-HARV-16",
+     "name": "Harvest Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 189.0,
+     "final_sale": false
+    },
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 2,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 367.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1053",
+   "customer_email": "zoe.patel@example.com",
+   "customer_name": "Zoe Patel",
+   "status": "processing",
+   "order_date": "2026-03-11",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "MONO-TOWEL",
+     "name": "Monogrammed Towel Set",
+     "qty": 1,
+     "unit_price": 45.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 59.95,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1054",
+   "customer_email": "ethan.wright@example.com",
+   "customer_name": "Ethan Wright",
+   "status": "delivered",
+   "order_date": "2026-02-25",
+   "delivered_date": "2026-02-27",
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 4.95,
+   "total_paid": 32.95,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1055",
+   "customer_email": "lucas.silva@example.com",
+   "customer_name": "Lucas Silva",
+   "status": "shipped",
+   "order_date": "2026-03-07",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "GC-50",
+     "name": "Gift Card $50",
+     "qty": 1,
+     "unit_price": 50.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "express",
+   "shipping_paid": 14.95,
+   "total_paid": 64.95,
+   "refunded_amount": 0.0,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1056",
+   "customer_email": "tom.hughes@example.com",
+   "customer_name": "Tom Hughes",
+   "status": "processing",
+   "order_date": "2026-02-24",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "MONO-TOWEL",
+     "name": "Monogrammed Towel Set",
+     "qty": 2,
+     "unit_price": 45.0,
+     "final_sale": true
+    },
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 2,
+     "unit_price": 28.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 146.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1057",
+   "customer_email": "sofia.rossi@example.com",
+   "customer_name": "Sofia Rossi",
+   "status": "delivered",
+   "order_date": "2026-03-06",
+   "delivered_date": "2026-03-08",
+   "items": [
+    {
+     "sku": "STW-GILD-16",
+     "name": "Gilded Stoneware Set, 16 pieces",
+     "qty": 1,
+     "unit_price": 249.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CLR-PILLOW",
+     "name": "Clearance Linen Pillow",
+     "qty": 1,
+     "unit_price": 24.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 273.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  },
+  {
+   "order_id": "1058",
+   "customer_email": "ava.martin@example.com",
+   "customer_name": "Ava Martin",
+   "status": "cancelled",
+   "order_date": "2026-02-25",
+   "delivered_date": null,
+   "items": [
+    {
+     "sku": "GC-50",
+     "name": "Gift Card $50",
+     "qty": 1,
+     "unit_price": 50.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 4.95,
+   "total_paid": 54.95,
+   "refunded_amount": 54.95,
+   "payment_method": "PayPal"
+  },
+  {
+   "order_id": "1059",
+   "customer_email": "lena.weber@example.com",
+   "customer_name": "Lena Weber",
+   "status": "delivered",
+   "order_date": "2026-03-08",
+   "delivered_date": "2026-03-12",
+   "items": [
+    {
+     "sku": "LIN-THROW",
+     "name": "Linen Throw",
+     "qty": 2,
+     "unit_price": 89.0,
+     "final_sale": false
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 178.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Mastercard"
+  },
+  {
+   "order_id": "1060",
+   "customer_email": "grace.lin@example.com",
+   "customer_name": "Grace Lin",
+   "status": "delivered",
+   "order_date": "2026-02-08",
+   "delivered_date": "2026-02-13",
+   "items": [
+    {
+     "sku": "CDL-8",
+     "name": "Cedar & Smoke Candle 8 oz",
+     "qty": 1,
+     "unit_price": 28.0,
+     "final_sale": false
+    },
+    {
+     "sku": "CLR-PILLOW",
+     "name": "Clearance Linen Pillow",
+     "qty": 2,
+     "unit_price": 24.0,
+     "final_sale": true
+    }
+   ],
+   "shipping_method": "standard",
+   "shipping_paid": 0.0,
+   "total_paid": 76.0,
+   "refunded_amount": 0.0,
+   "payment_method": "Apple Pay"
+  }
+ ]
+}

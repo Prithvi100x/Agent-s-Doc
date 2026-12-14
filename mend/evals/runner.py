@@ -30,7 +30,7 @@ from typing import Any
 
 from sqlalchemy import select
 
-from mend import agents, db, versioning
+from mend import agents, chaos, db, versioning
 from mend.config import settings
 from mend.db import schema
 from mend.evals import cases as case_store
@@ -224,8 +224,12 @@ def _run_one(mod, case: dict, repeat: int, version: str, seed_base: str, eval_ru
     seed = f"{seed_base}:{case['id']}:{repeat}"
     run_id = db.new_id()
     exc_text = None
+    # An incident case carries the fault that was active when the failure happened
+    # (context["chaos"]); it is re-applied to this one run only, so the case reproduces.
+    replay_faults = (case.get("context") or {}).get("chaos") or []
     try:
-        rid = mod.run_task(task, version=version, source="eval", seed=seed, run_id=run_id)
+        with chaos.scoped(run_id, replay_faults):
+            rid = mod.run_task(task, version=version, source="eval", seed=seed, run_id=run_id)
         if isinstance(rid, str) and rid:
             run_id = rid
     except Exception as e:  # noqa: BLE001 - the run row records it; one bad case must not stop the suite

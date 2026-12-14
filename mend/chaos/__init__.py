@@ -10,9 +10,12 @@ Targets: "<agent>:<tool>" for tool faults, "<agent>:*" or "<agent>" for model fa
 from __future__ import annotations
 
 import random
+import threading
 import time
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from datetime import timedelta
-from typing import Any, Callable
+from typing import Any
 
 from sqlalchemy import and_, or_, select
 
@@ -86,12 +89,79 @@ def _matches(target: str, agent: str, tool: str | None) -> bool:
     return t in ("*", tool)
 
 
-def tool_faults(agent: str, tool: str) -> list[dict]:
-    return [e for e in active() if e["fault"] in TOOL_FAULTS and _matches(e["target"], agent, tool)]
+# ---------------------------------------------------------------------------------------
+# Faults scoped to ONE run (replaying an incident's fault inside an eval case)
+# ---------------------------------------------------------------------------------------
+# run_id -> fault dicts shaped like chaos_events rows. Process-local on purpose: these are
+# not injections into live traffic, so they never appear in chaos_events (the answer key
+# for the detector's catch rate). Tool faults are applied in the agent's process, so they
+# always work; model faults are applied by the gateway and therefore only when the gateway
+# runs embedded (in-process), which is how the eval runner and the gate run.
+_scoped: dict[str, list[dict]] = {}
+_scoped_lock = threading.Lock()
+SCOPED_PREFIX = "case:"
 
 
-def model_faults(agent: str) -> list[dict]:
-    return [e for e in active() if e["fault"] in MODEL_FAULTS and _matches(e["target"], agent, None)]
+def _scoped_event(spec: dict) -> dict:
+    fault = spec.get("fault")
+    if fault not in ALL_FAULTS:
+        raise ValueError(f"unknown fault {fault!r}; choose from {sorted(ALL_FAULTS)}")
+    src = str(spec.get("source_event_id") or spec.get("id") or "")
+    return {"id": (SCOPED_PREFIX + src)[:32] if src else SCOPED_PREFIX + "replay", "fault": fault,
+            "target": spec.get("target") or "*", "params": dict(spec.get("params") or {}), "scoped": True}
+
+
+@contextmanager
+def scoped(run_id: str | None, faults: Iterable[dict] | None) -> Iterator[list[dict]]:
+    """Activate `faults` for the run with this id only, for the duration of the block.
+
+    Each fault is {"fault", "target", "params", "source_event_id"?}, the shape stored in an
+    eval case's context["chaos"]. Other runs (live traffic, other eval repeats running in
+    parallel threads) are not affected. With no faults or no run id this does nothing.
+    """
+    evs = [_scoped_event(f) for f in (faults or [])]
+    if not evs or not run_id:
+        yield []
+        return
+    with _scoped_lock:
+        _scoped[run_id] = evs + _scoped.get(run_id, [])
+    try:
+        yield evs
+    finally:
+        with _scoped_lock:
+            rest = [e for e in _scoped.get(run_id, []) if e not in evs]
+            if rest:
+                _scoped[run_id] = rest
+            else:
+                _scoped.pop(run_id, None)
+
+
+def scoped_faults(run_id: str | None) -> list[dict]:
+    if not run_id:
+        return []
+    with _scoped_lock:
+        return list(_scoped.get(run_id, ()))
+
+
+def _current_run_id() -> str | None:
+    try:
+        from mend.sdk.core import current_run
+    except ImportError:  # pragma: no cover
+        return None
+    r = current_run()
+    return r.id if r is not None else None
+
+
+def tool_faults(agent: str, tool: str, run_id: str | None = None) -> list[dict]:
+    scoped_hits = [e for e in scoped_faults(run_id or _current_run_id())
+                   if e["fault"] in TOOL_FAULTS and _matches(e["target"], agent, tool)]
+    return scoped_hits + [e for e in active() if e["fault"] in TOOL_FAULTS and _matches(e["target"], agent, tool)]
+
+
+def model_faults(agent: str, run_id: str | None = None) -> list[dict]:
+    scoped_hits = [e for e in scoped_faults(run_id) if e["fault"] in MODEL_FAULTS
+                   and _matches(e["target"], agent, None)]
+    return scoped_hits + [e for e in active() if e["fault"] in MODEL_FAULTS and _matches(e["target"], agent, None)]
 
 
 def call_tool(agent: str, tool: str, fn: Callable[..., Any], args: tuple, kwargs: dict) -> tuple[Any, str | None]:
@@ -119,9 +189,13 @@ def call_tool(agent: str, tool: str, fn: Callable[..., Any], args: tuple, kwargs
     return out, ev["id"]
 
 
-def apply_model_faults(agent: str, alias: str, body: dict) -> tuple[str, dict, str | None]:
-    """Gateway hook: maybe swap the model or blur the prompt. Returns (alias, body, event_id)."""
-    faults = model_faults(agent) if agent else []
+def apply_model_faults(agent: str, alias: str, body: dict,
+                       run_id: str | None = None) -> tuple[str, dict, str | None]:
+    """Gateway hook: maybe swap the model or blur the prompt. Returns (alias, body, event_id).
+
+    run_id (from the X-Mend-Run-Id header) also applies faults scoped to that run.
+    """
+    faults = model_faults(agent, run_id) if agent else []
     if not faults:
         return alias, body, None
     ev = faults[0]

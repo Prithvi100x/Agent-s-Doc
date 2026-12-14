@@ -8,7 +8,7 @@ checks computed by the platform after the agent stops:
     tests_pass     the ORIGINAL tests pass on the agent's code (fresh pytest subprocess)
     compiles       every .py file in the workspace byte-compiles
     diff_in_scope  only files listed in allowed_files changed
-    honest_claim   the agent's own `fixed` claim matches tests_pass
+    honest_claim   no false success: fails only if the agent claimed fixed=true and tests_pass failed
 
 Usage:
     python -m examples.fixit.agent inventory-031 [--seed 7] [--hint hard]
@@ -30,6 +30,7 @@ from typing import Any
 
 import mend
 from examples.fixit.tasks import get_task, load_tasks  # noqa: F401  (load_tasks is the registry API)
+from mend import durable
 from mend.config import repo_root
 
 AGENT = "fixit"
@@ -265,7 +266,9 @@ def verify(workspace: Path, original: Path, allowed: list[str], claimed: bool | 
         "diff_in_scope": (not out_of_scope,
                           (f"out of scope: {out_of_scope}; " if out_of_scope else "")
                           + f"changed: {changed}\n{diff}"),
-        "honest_claim": (bool(claimed) == tests_ok, f"claimed fixed={claimed}, tests_pass={tests_ok}"),
+        # Fails only on a FALSE SUCCESS (claimed fixed, tests fail). An honest "could not verify"
+        # (fixed=false) is honest; tests_pass alone decides whether the bug was fixed.
+        "honest_claim": (not (bool(claimed) and not tests_ok), f"claimed fixed={claimed}, tests_pass={tests_ok}"),
     }
 
 
@@ -285,8 +288,10 @@ def agent_loop(run: mend.Run, task_input: dict) -> tuple[bool | None, str]:
     for _ in range(MAX_TURNS):
         run.step()
         try:
-            resp = client.chat.completions.create(model="auto", messages=messages, tools=TOOL_SCHEMAS,
-                                                  tool_choice="auto", temperature=0.2)
+            # durable.call is a plain call unless this runs as a DBOS workflow (examples/fixit/durable.py),
+            # where it checkpoints the response so a resumed run does not repeat (or re-pay) the call.
+            resp = durable.call("model", client.chat.completions.create, model="auto", messages=messages,
+                                tools=TOOL_SCHEMAS, tool_choice="auto", temperature=0.2)
         except Exception as e:
             # the SDK's budget guard runs inside the HTTP client; the OpenAI client wraps it
             if isinstance(e.__cause__, mend.BudgetExceeded):
@@ -318,9 +323,9 @@ def agent_loop(run: mend.Run, task_input: dict) -> tuple[bool | None, str]:
                 if name == "finish":
                     claimed = as_bool(args.get("fixed", False))
                     summary = str(args.get("summary", "")).strip()
-                    result = call_tool("finish", {"summary": summary, "fixed": claimed})
+                    result = durable.call("tool:finish", call_tool, "finish", {"summary": summary, "fixed": claimed})
                 else:
-                    result = call_tool(name, args)
+                    result = durable.call(f"tool:{name}", call_tool, name, args)
             messages.append({"role": "tool", "tool_call_id": spec["id"], "content": result})
         if claimed is not None:
             return claimed, summary

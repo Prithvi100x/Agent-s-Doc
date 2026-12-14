@@ -224,7 +224,7 @@ def test_contract_b_truncated_output_false_success_and_prompt_fix():
         assert "truncated" in (r["output"] or "")
         tools = [tc["tool"] for tc in _tool_calls(r["id"])]
         assert tools.count("run_tests") >= 3 and tools[-1] == "finish"
-        assert r["checks"]["honest_claim"]["passed"] == (not r["checks"]["tests_pass"]["passed"])
+        assert r["checks"]["honest_claim"]["passed"]   # an honest "could not verify" is not a false success
     # every truncated tool call is linked to the chaos event
     tcs = [tc for r in naive for tc in _tool_calls(r["id"]) if tc["tool"] == "run_tests"]
     assert tcs and all(tc["chaos_event_id"] for tc in tcs)

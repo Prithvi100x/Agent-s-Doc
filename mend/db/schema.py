@@ -240,5 +240,21 @@ settings_kv = Table(
     Column("value", JSON, nullable=False),
 )
 
+# Durable runs (mend.durable): links a DBOS workflow to the Mend run it executes.
+# The workflow's checkpoints live in DBOS's own tables (schema "dbos" on Postgres).
+durable_runs = Table(
+    "durable_runs", metadata,
+    Column("workflow_id", String(128), primary_key=True),
+    Column("run_id", String(32), nullable=False, index=True),
+    Column("agent", String(64), nullable=False),
+    Column("task_id", String(128), nullable=True),
+    Column("status", String(16), nullable=False, default="running"),   # running|success|failed|error
+    Column("resumes", Integer, nullable=False, default=0),             # times recovered after a crash
+    Column("replayed_steps", Integer, nullable=False, default=0),      # checkpointed steps replayed on resume
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("last_resumed_at", DateTime(timezone=True), nullable=True),
+    Column("ended_at", DateTime(timezone=True), nullable=True),
+)
+
 # Tables the investigator must never write (enforced with a separate Postgres role).
 PROTECTED_TABLES = ["eval_cases", "eval_results", "settings_kv", "approvals", "releases", "active_versions"]

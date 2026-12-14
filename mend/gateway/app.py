@@ -110,7 +110,7 @@ async def chat(request: Request):
         return JSONResponse({"error": {"message": f"daily budget of ${per_day} reached", "type": "budget_exceeded"}},
                             status_code=429)
 
-    alias, body, chaos_id = chaos.apply_model_faults(agent, alias, body)
+    alias, body, chaos_id = chaos.apply_model_faults(agent, alias, body, run_id=run_id)
     if chaos_id:
         reason += f";chaos:{chaos_id[:8]}"
 

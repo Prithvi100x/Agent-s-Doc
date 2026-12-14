@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-durable = ["dbos>=1.0"]
+durable = ["dbos>=3.7"]
 dev = ["pytest>=8", "ruff>=0.4"]
 
 [project.scripts]

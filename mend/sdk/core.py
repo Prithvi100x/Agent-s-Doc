@@ -166,17 +166,32 @@ class Run:
 def run(agent: str, task_type: str | None = None, *, task_id: str | None = None, task_input: Any = None,
         source: str | None = None, version: str | None = None, arm: str | None = None,
         seed: str | None = None, max_steps: int | None = None, budget_usd: float | None = None,
-        hint: str | None = None, run_id: str | None = None, reraise: bool = True) -> Iterator[Run]:
-    """One agent task = one run = one trace with an invoke_agent span."""
+        hint: str | None = None, run_id: str | None = None, reraise: bool = True,
+        resume: bool = False) -> Iterator[Run]:
+    """One agent task = one run = one trace with an invoke_agent span.
+
+    resume=True (used by mend.durable when a crashed workflow is recovered) continues the
+    existing runs row with this run_id instead of inserting a new one: the row keeps its
+    started_at, goes back to status "running", and latency is measured from the first start.
+    """
     r = Run(agent, task_type, task_id, task_input, source or os.environ.get("MEND_SOURCE", "real"),
             version, arm, seed, max_steps, budget_usd, hint, run_id)
     started = db.now()
     t0 = time.perf_counter()
     with db.engine().begin() as c:
-        c.execute(schema.runs.insert().values(
-            id=r.id, agent=agent, version=r.version, task_type=task_type, task_id=task_id,
-            task_input=_jsonable(task_input), status="running", source=r.source, arm=r.arm,
-            cost_usd=0.0, input_tokens=0, output_tokens=0, steps=0, started_at=started))
+        prev = None
+        if resume:
+            prev = c.execute(select(schema.runs.c.started_at).where(schema.runs.c.id == r.id)).first()
+        if prev is not None:
+            first = db.as_utc(prev[0]) or started
+            t0 -= max(0.0, (started - first).total_seconds())
+            c.execute(schema.runs.update().where(schema.runs.c.id == r.id).values(
+                status="running", error_type=None, error=None, ended_at=None))
+        else:
+            c.execute(schema.runs.insert().values(
+                id=r.id, agent=agent, version=r.version, task_type=task_type, task_id=task_id,
+                task_input=_jsonable(task_input), status="running", source=r.source, arm=r.arm,
+                cost_usd=0.0, input_tokens=0, output_tokens=0, steps=0, started_at=started))
     tok = _current.set(r)
     status, err_type, err = "success", None, None
     with tracer("mend.sdk").start_as_current_span(f"invoke_agent {agent}", kind=trace.SpanKind.INTERNAL) as span:
