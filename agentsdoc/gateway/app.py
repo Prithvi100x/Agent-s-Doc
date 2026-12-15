@@ -4,6 +4,11 @@ Agents point their OpenAI client's base_url here. Headers carry run context:
   X-Agentsdoc-Run-Id, X-Agentsdoc-Agent, X-Agentsdoc-Task-Type, X-Agentsdoc-Version, X-Agentsdoc-Arm, X-Agentsdoc-Hint
 The canary split happens at run start in the SDK (see agentsdoc/release/__init__.py for why);
 the gateway honours the run's X-Agentsdoc-Version / X-Agentsdoc-Arm and refuses inconsistent ones.
+Clients that cannot set headers can name their agent in the path instead:
+  base_url = http://localhost:8787/agent/<name>/v1   (same as X-Agentsdoc-Agent: <name>)
+"stream": true is answered as Server-Sent Events, but not token by token: the gateway makes the
+whole model call (it needs the full answer for checks, cost and the trace) and then sends it as
+one content chunk, the finish chunk, an optional usage chunk and [DONE].
 The gateway routes ("auto" -> router), applies chaos faults, falls back across
 providers, counts tokens and cost, writes an llm_calls row, emits a GenAI "chat"
 span, and exposes Prometheus metrics on /metrics.
@@ -16,7 +21,7 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from opentelemetry import trace
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from starlette.concurrency import run_in_threadpool
@@ -140,14 +145,51 @@ def models():
     return {"object": "list", "data": data}
 
 
+def _sse_chunks(resp: dict, include_usage: bool):
+    """A finished chat completion as OpenAI streaming chunks (one delta per choice, then finish)."""
+    base = {"id": resp.get("id") or "chatcmpl-agentsdoc", "object": "chat.completion.chunk",
+            "created": resp.get("created") or int(time.time()), "model": resp.get("model") or ""}
+    choices = resp.get("choices") or []
+    for ch in choices:
+        msg = ch.get("message") or {}
+        delta: dict[str, Any] = {"role": msg.get("role") or "assistant", "content": msg.get("content")}
+        if msg.get("tool_calls"):
+            delta["tool_calls"] = [{"index": i, **tc} for i, tc in enumerate(msg["tool_calls"])]
+        yield {**base, "choices": [{"index": ch.get("index", 0), "delta": delta, "finish_reason": None}]}
+    yield {**base, "choices": [{"index": ch.get("index", 0), "delta": {},
+                                "finish_reason": ch.get("finish_reason") or "stop"} for ch in choices]}
+    if include_usage and resp.get("usage"):
+        yield {**base, "choices": [], "usage": resp["usage"]}
+
+
+def _stream(resp: dict, include_usage: bool, headers: dict[str, str]) -> StreamingResponse:
+    def gen():
+        for chunk in _sse_chunks(resp, include_usage):
+            yield f"data: {json.dumps(chunk)}\n\n".encode()
+        yield b"data: [DONE]\n\n"
+    return StreamingResponse(gen(), media_type="text/event-stream", headers=headers)
+
+
+@app.post("/agent/{agent_name}/v1/chat/completions")
+async def chat_for_agent(agent_name: str, request: Request):
+    """For clients that can set a base URL but no headers: the agent name comes from the path."""
+    return await chat(request, agent_name=agent_name)
+
+
+@app.get("/agent/{agent_name}/v1/models")
+def models_for_agent(agent_name: str):
+    return models()
+
+
 @app.post("/v1/chat/completions")
-async def chat(request: Request):
+async def chat(request: Request, agent_name: str | None = None):
     t_start = time.perf_counter()
     body = await request.json()
     headers = {k.lower(): v for k, v in request.headers.items()}
-    if body.get("stream"):
-        return JSONResponse({"error": {"message": "streaming is not supported by the Agent's Doc gateway yet",
-                                       "type": "invalid_request_error"}}, status_code=400)
+    if agent_name and not headers.get("x-agentsdoc-agent"):
+        headers["x-agentsdoc-agent"] = agent_name
+    stream = bool(body.pop("stream", False))
+    include_usage = bool((body.pop("stream_options", None) or {}).get("include_usage")) if stream else False
     run_id = headers.get("x-agentsdoc-run-id")
     agent = headers.get("x-agentsdoc-agent", "")
     task_type = headers.get("x-agentsdoc-task-type")
@@ -225,9 +267,11 @@ async def chat(request: Request):
     TOKENS.labels(agent, alias, "input").inc(result.input_tokens)
     TOKENS.labels(agent, alias, "output").inc(result.output_tokens)
     OVERHEAD.observe(max(0.0, time.perf_counter() - t_start - t_model))
-    return JSONResponse(result.response, headers={
-        "x-agentsdoc-model": alias, "x-agentsdoc-provider-model": result.provider_model,
-        "x-agentsdoc-cost-usd": f"{result.cost_usd:.8f}", "x-agentsdoc-route-reason": reason})
+    out_headers = {"x-agentsdoc-model": alias, "x-agentsdoc-provider-model": result.provider_model,
+                   "x-agentsdoc-cost-usd": f"{result.cost_usd:.8f}", "x-agentsdoc-route-reason": reason}
+    if stream:
+        return _stream(result.response, include_usage, out_headers)
+    return JSONResponse(result.response, headers=out_headers)
 
 
 def main() -> None:  # pragma: no cover

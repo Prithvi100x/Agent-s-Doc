@@ -53,9 +53,9 @@ flowchart LR
 ## 📊 Results so far
 
 > [!IMPORTANT]
-> **All numbers below come from the `sim` model**, a deterministic test double used in CI, **not a real LLM**.
+> **All numbers in this table come from the `sim` model**, a deterministic test double used in CI, **not a real LLM**.
 > They prove the machinery works end to end; they are **not** evidence of real-model quality.
-> Real-model runs on local [Ollama](https://ollama.com) models are next ([setup guide](docs/mac-setup.md)).
+> Real-model numbers from local [Ollama](https://ollama.com) models are in the next section ([setup guide](docs/mac-setup.md)).
 > Every number links to the report that produced it. [Why sim, and what it can and cannot prove →](docs/design.md#9-limitations-and-whats-simulated)
 
 | what | result (sim) | report |
@@ -71,7 +71,24 @@ flowchart LR
 | Honest failure story (rehearsal) | with 3 safeguards switched off, a +64% cost "fix" reached a canary; auto-rolled back; `agentsdoc audit` flags it | [failure-report](docs/failure-report.md) |
 | LLM judge calibration | agreement 42%, kappa 0.09: **not trusted yet**, so program checks decide | [judge-calibration](docs/results/judge-calibration.md) |
 
-All evidence, with provenance: [docs/results/](docs/results/README.md).
+### 🖥️ First real-model run (MacBook Air M5, 16 GB, local 4B models)
+
+> [!NOTE]
+> **Real models, not sim.** `qwen3:4b` for the agents and `gemma3:4b` as the judge, both through Ollama, with no
+> API keys. One run per case, so the intervals are wide: this is a first look, not a benchmark.
+> [Full report →](docs/results/mac-real-first-run.md)
+
+| agent | passed | pass rate (95% CI) | time per task |
+|---|---|---|---|
+| Pablo (an outside coding agent, unchanged, through the gateway) | 16/16 built-in tasks | 100% | 13 s |
+| Fixit | 9/20 smoke | 45% (26-66%) | 6.2 min |
+| Helpdesk | 26/40 golden | 65% (50-78%) | 1.7 min |
+| Ledger | 3/8 golden | 37.5% (14-69%); all 5 misses were timeouts on a hot laptop | 2.6 min |
+
+The first real run also found 5 bugs the sim could not show (the Ollama app's 256k context, one slow answer failing
+every run, no streaming for outside agents, a macOS path bug in the gate, tests reading `.env`); all are fixed.
+
+All evidence, with provenance: [docs/results/](docs/results/README.md) · static results page: [docs/index.html](docs/index.html).
 
 ## 🎬 Demo
 

@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parent.parent
 def agentsdoc_env(tmp_path, monkeypatch):
     cfg = tmp_path / "config"
     shutil.copytree(ROOT / "config", cfg)
+    monkeypatch.setenv("AGENTSDOC_NO_DOTENV", "1")      # ignore the developer's .env
+    for k in ("AGENTSDOC_INVESTIGATOR_DB_URL", "AGENTSDOC_GATE_DB_URL"):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("AGENTSDOC_DB_URL", f"sqlite:///{tmp_path / 'agentsdoc.db'}")
     monkeypatch.setenv("AGENTSDOC_BACKEND", "sim")
     monkeypatch.setenv("AGENTSDOC_GATEWAY_URL", "embedded")

@@ -41,6 +41,8 @@ providers:
     # Model-name prefixes whose "thinking" is turned off: the gateway sends "think": false and
     # appends Qwen3's soft switch " /no_think" to the system message. Remove to let them think.
     no_think_models: ["qwen3"]
+    # Output cap for calls that set no max_tokens: a 4B model can loop until the HTTP timeout.
+    default_max_tokens: 4096
   groq:
     base_url: https://api.groq.com/openai/v1
     key_env: GROQ_API_KEY

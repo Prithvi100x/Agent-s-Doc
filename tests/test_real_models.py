@@ -127,6 +127,11 @@ def test_doctor_ollama_context(monkeypatch):
     ps = {"models": [{"name": "qwen3:4b", "context_length": 16384}]}
     monkeypatch.setattr(cmd_ops, "_http_get", lambda url, timeout=2.0: _Resp(200, ps))
     assert cmd_ops.check_ollama_context().status == cmd_ops.OK
+    # The Ollama app's own context setting (up to 256k) overrides OLLAMA_CONTEXT_LENGTH: warn on it.
+    ps = {"models": [{"name": "qwen3:4b", "context_length": 262144}]}
+    monkeypatch.setattr(cmd_ops, "_http_get", lambda url, timeout=2.0: _Resp(200, ps))
+    c = cmd_ops.check_ollama_context()
+    assert c.status == cmd_ops.WARN and "qwen3:4b=262144" in c.detail and "Ollama app" in c.detail
 
 
 def test_doctor_real_models(monkeypatch):
@@ -147,3 +152,77 @@ def test_doctor_real_models(monkeypatch):
     monkeypatch.setattr(cmd_ops, "_models_config",
                         lambda: {**CFG, "aliases": {k: v for k, v in CFG["aliases"].items() if k != "simonly"}})
     assert cmd_ops.check_real_models().status == cmd_ops.OK
+
+
+# --------------------------------------------------------------------------- streaming clients (e.g. Pablo)
+def test_gateway_streams_and_takes_agent_from_path(monkeypatch):
+    """Clients that always stream and cannot set headers: SSE answer, agent named in the base URL."""
+    import json as _json
+
+    from fastapi.testclient import TestClient
+
+    from agentsdoc.gateway import app as gw
+    _backend(monkeypatch, "ollama")
+    monkeypatch.setattr(llm, "load_models_config", lambda text=None: CFG)
+    sent = []
+
+    def fake_post(url, json=None, headers=None):
+        sent.append(json)
+        return httpx.Response(200, json={
+            "id": "x1", "model": "qwen3:4b",
+            "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+                "role": "assistant", "content": None,
+                "tool_calls": [{"id": "c1", "type": "function",
+                                "function": {"name": "read_file", "arguments": "{\"path\": \"a.py\"}"}}]}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8}})
+    monkeypatch.setattr(llm._http, "post", fake_post)
+    llm._down_until.clear()
+    seen = []
+    monkeypatch.setattr(gw.REQS, "labels", lambda *a: seen.append(a) or _Noop())
+    r = TestClient(gw.app).post("/agent/pablo/v1/chat/completions", json={
+        "model": "small", "stream": True, "stream_options": {"include_usage": True},
+        "messages": [{"role": "user", "content": "hi"}]})
+    llm._down_until.clear()
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith("text/event-stream")
+    assert "stream" not in sent[-1] and "stream_options" not in sent[-1]   # provider gets a plain call
+    lines = [ln[6:] for ln in r.text.splitlines() if ln.startswith("data: ")]
+    assert lines[-1] == "[DONE]"
+    chunks = [_json.loads(x) for x in lines[:-1]]
+    tc = chunks[0]["choices"][0]["delta"]["tool_calls"][0]
+    assert tc["index"] == 0 and tc["function"]["name"] == "read_file"
+    assert chunks[1]["choices"][0]["finish_reason"] == "tool_calls"
+    assert chunks[-1]["usage"]["total_tokens"] == 8
+    assert seen and seen[0][0] == "pablo"                                    # agent label from the path
+
+
+class _Noop:
+    def inc(self, *a, **k):
+        pass
+
+
+# --------------------------------------------------------------------------- slow local model
+def test_read_timeout_fails_one_call_only_and_output_is_capped(monkeypatch):
+    _backend(monkeypatch, "ollama")
+    cfg = {**CFG, "providers": {**CFG["providers"], "ollama": {**CFG["providers"]["ollama"],
+                                                              "default_max_tokens": 4096}}}
+    sent = []
+
+    def slow(url, json=None, headers=None):
+        raise httpx.ReadTimeout("timed out")
+    monkeypatch.setattr(llm._http, "post", slow)
+    llm._down_until.clear()
+    with pytest.raises(llm.ModelUnavailable):
+        llm.complete("small", {"messages": [{"role": "user", "content": "hi"}]}, cfg=cfg)
+    assert "ollama" not in llm._down_until          # circuit stays closed: other runs keep going
+
+    def ok(url, json=None, headers=None):
+        sent.append(json)
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "ok"}}],
+                                         "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
+    monkeypatch.setattr(llm._http, "post", ok)
+    llm.complete("small", {"messages": [{"role": "user", "content": "hi"}]}, cfg=cfg)
+    assert sent[-1]["max_tokens"] == 4096
+    llm.complete("small", {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 20}, cfg=cfg)
+    assert sent[-1]["max_tokens"] == 20
+    llm._down_until.clear()

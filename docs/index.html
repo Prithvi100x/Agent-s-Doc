@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent's Doc: results so far (sim model)</title>
+<title>Agent's Doc: results so far (sim and first real-model run)</title>
 <style>
   :root {
     --surface: #ffffff; --surface-2: #f6f6f6; --text: #191919; --text-2: #666666;
@@ -51,12 +51,25 @@
   <p class="lede">Agent's Doc makes LLM agents fix their own failures, safely, with proof.<br><a href="https://github.com/Prithvi100x/Agent-s-Doc">Source code, docs and every report on GitHub →</a></p>
 
   <div class="note">
-    <strong>Every number on this page was measured with the deterministic <code>sim</code> model</strong>, a test
+    <strong>Every number on this page except the "Real models" section was measured with the deterministic <code>sim</code> model</strong>, a test
     double for an LLM, in CI and in a 4-core Linux sandbox (December 2026). It shows that the machinery works end
     to end; it is not evidence of real-model quality. Real-model numbers come from running on a Mac
     (see <a href="https://github.com/Prithvi100x/Agent-s-Doc/blob/main/docs/mac-setup.md"><code>docs/mac-setup.md</code></a>). Outside users so far: <strong>0</strong>.
     Demo video: not recorded yet.
   </div>
+
+  <h2>Real models: first run on a MacBook Air (M5, 16 GB)</h2>
+  <p class="caption">Local <code>qwen3:4b</code> (agents) and <code>gemma3:4b</code> (judge) through Ollama, no API keys. One run per
+  case, so the intervals are wide. Report: <code>docs/results/mac-real-first-run.md</code>.</p>
+  <table>
+    <thead><tr><th>agent</th><th>passed</th><th>pass rate (95% CI)</th><th>time per task</th></tr></thead>
+    <tbody>
+      <tr><td>Pablo (outside agent, through the gateway)</td><td>16/16</td><td>100%</td><td>13 s</td></tr>
+      <tr><td>Fixit (smoke)</td><td>9/20</td><td>45% (26-66%)</td><td>6.2 min</td></tr>
+      <tr><td>Helpdesk (golden)</td><td>26/40</td><td>65% (50-78%)</td><td>1.7 min</td></tr>
+      <tr><td>Ledger (golden)</td><td>3/8</td><td>37.5% (14-69%); misses were timeouts</td><td>2.6 min</td></tr>
+    </tbody>
+  </table>
 
   <h2>Headlines (sim)</h2>
   <div class="tiles">
