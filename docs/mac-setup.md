@@ -17,6 +17,11 @@ brew install ollama              # or download the app from https://ollama.com/d
 brew install --cask docker       # Docker Desktop
 ```
 
+No Homebrew? `uv` (https://docs.astral.sh/uv/) needs no admin password and brings its own Python 3.12:
+`uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[durable,oss,dev]"`. The Ollama app
+and Docker Desktop install from their websites. Docker Desktop asks for your Mac password and its terms on
+first start, so do that step yourself.
+
 **Run Ollama natively, never in Docker.** Docker on macOS cannot use the Apple GPU, so a model inside a
 container runs on the CPU only and is several times slower. Start it with the Ollama app, or
 `brew services start ollama`, or `ollama serve` in a terminal.
@@ -61,8 +66,18 @@ launchctl setenv OLLAMA_CONTEXT_LENGTH 16384    # Ollama app; then quit and reop
 OLLAMA_CONTEXT_LENGTH=16384 ollama serve
 ```
 
+**The Ollama app has its own "Context length" setting (Settings), and it overrides `OLLAMA_CONTEXT_LENGTH`.**
+On the first real run here it was set to 256k: `ollama ps` showed `qwen3:4b` at 43 GB, 75% on the CPU, and the
+gateway timed out. Set the slider to 16k, or quit the app and run the server yourself:
+
+```bash
+OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_MAX_LOADED_MODELS=1 ollama serve
+```
+
+With 16384 `ollama ps` shows `qwen3:4b` at about 5 GB, 100% GPU.
+
 `agentsdoc doctor` reads the context length of each loaded model from Ollama (`ollama ps` shows it too) and warns
-when it is below 16384. A longer context costs memory (the KV cache grows with it); 16384 keeps `qwen3:4b`
+when it is below 16384, or above 65536 (memory). A longer context costs memory (the KV cache grows with it); 16384 keeps `qwen3:4b`
 around 3.5 GB.
 
 ### Qwen3 thinking
@@ -87,7 +102,9 @@ each swap costs several seconds. Two ways to keep it light:
 
 ## 3. Docker Desktop: cap its memory
 
-Docker Desktop -> Settings -> Resources -> Memory: **3 GB** (4 GB at most), CPUs 4, swap 1 GB. The compose
+Docker Desktop -> Settings -> Resources -> Memory: **3 GB** (4 GB at most), CPUs 4, swap 1 GB. (A fresh install
+starts at 8 GB.) The first `agentsdoc up` downloads about 1 GB of images and prints nothing while it does; on a
+home connection that took about 15 minutes. The compose
 file gives every service a `mem_limit` that adds up to about 2.4 GB (Postgres 512 MB, Tempo 768 MB, Prometheus
 512 MB, Grafana 512 MB, Collector 192 MB), so 3 GB leaves room for the VM itself and the services can never
 starve the model.

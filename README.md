@@ -28,6 +28,22 @@
 | Honest failure story (rehearsal) | with 3 safeguards off, a +64% cost "fix" shipped to a canary; auto-rolled back (+78% cost); `agentsdoc audit` flags it | [failure-report](docs/failure-report.md) |
 | LLM judge calibration | agreement 42%, kappa 0.09 against proxy labels: **not trusted yet**, program checks decide | [judge-calibration](docs/results/judge-calibration.md) |
 
+### First real-model run (MacBook Air M5, 16 GB, local 4B models)
+
+> **Real models, not sim.** `qwen3:4b` for the agents and `gemma3:4b` as the judge, both through Ollama, with no
+> API keys. One run per case, so the intervals are wide: this is a first look, not a benchmark.
+> [Full report](docs/results/mac-real-first-run.md).
+
+| agent | passed | pass rate (95% CI) | time per task |
+|---|---|---|---|
+| Pablo (an outside coding agent, unchanged, through the gateway) | 16/16 built-in tasks | 100% | 13 s |
+| Fixit | 9/20 smoke | 45% (26-66%) | 6.2 min |
+| Helpdesk | 26/40 golden | 65% (50-78%) | 1.7 min |
+| Ledger | 3/8 golden | 37.5% (14-69%); all 5 misses were timeouts on a hot laptop | 2.6 min |
+
+The first real run also found 5 bugs the sim could not show (the Ollama app's 256k context, one slow answer failing
+every run, no streaming for outside agents, a macOS path bug in the gate, tests reading `.env`); all are fixed.
+
 All evidence, with provenance: [docs/results/README.md](docs/results/README.md) ·
 static results page: [docs/index.html](docs/index.html).
 

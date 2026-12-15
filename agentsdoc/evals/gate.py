@@ -780,7 +780,10 @@ def run_candidate_code(agent: str, version: str, case_ids: list[str], repeats: i
         if p.returncode != 0 or not out_lines:
             raise GateError(f"candidate eval subprocess failed (exit {p.returncode}): "
                             f"{(p.stderr or p.stdout)[-1500:]}")
-        if res.get("imported_from") and not str(res["imported_from"]).startswith(str(root)):
+        # Compare resolved paths: on macOS the temp dir is /var/folders/..., a symlink to
+        # /private/var/folders/..., and the subprocess reports the resolved one.
+        if res.get("imported_from") and not str(Path(res["imported_from"]).resolve()).startswith(
+                str(Path(root).resolve())):
             raise GateError(f"candidate subprocess imported the agent from {res['imported_from']}, not the patched copy")
         if res.get("grading_from") and not str(res["grading_from"]).startswith(str(Path(job["base_root"]).resolve())):
             raise GateError(f"candidate subprocess graded with {res['grading_from']}, not the base tree's harness")

@@ -21,9 +21,16 @@ be added next to them (never over them) after the [first real-model checklist](.
 | Phase 5: router v2, final cost and quality | [routing-v2.md](routing-v2.md) ([raw JSON](routing-v2.json)) | held-out golden sets, 3 agents: v2 95.2% at 53% of big-only's cost (big-only 96.3%; v1 83.7%); not switched on by default yet, and why | `agentsdoc router train -a fixit -a helpdesk -a oss` |
 | Phase 5: load test | [loadtest.md](loadtest.md) ([raw JSON](loadtest.json)) | gateway adds 6.8 / 11.4 / 13.7 ms (p50/p95/p99); found and fixed a blocking-call bug (3.1 -> 72 req/s with a 300 ms model); CPU-bound at ~120-135 req/s per worker. Measures the gateway, not a model | `python -m loadtest.run_all` |
 
+## Real models
+
+| what | report | what it shows (real) | how it was made |
+|---|---|---|---|
+| First real-model run on the Mac | [mac-real-first-run.md](mac-real-first-run.md) | 4B local models, 1 run per case: Pablo 16/16, Fixit 9/20 (45%), Helpdesk 26/40 (65%), Ledger 3/8 (37.5%, misses were timeouts); 5 bugs found and fixed | `agentsdoc eval --agent <a> --set smoke/golden --repeats 1 --concurrency 1`; `pablo eval --endpoint http://localhost:8787/agent/pablo/v1` |
+
 ## Not measured yet
 
-* Anything with a real model (pass rates, routing savings, red-team obedience, judge agreement on hand labels).
+* Real-model numbers beyond the first look above: repeated runs (noise margin), routing savings, red-team obedience,
+  judge agreement on hand labels.
 * Weekly failure and cost charts (they need weeks of nightly traffic on the Mac).
 * Chaos catch rate over many faults (`agentsdoc chaos report`): so far each demo injected a single fault.
 * Outside users: none yet ([ADOPTERS.md](../../ADOPTERS.md)).
